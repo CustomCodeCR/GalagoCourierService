@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CustomCodeFramework.Api" Version="0.2.0" />
+    <PackageReference Include="CustomCodeFramework.Auth" Version="0.2.0" />
+    <PackageReference Include="CustomCodeFramework.Cqrs" Version="0.2.0" />
+    <PackageReference Include="CustomCodeFramework.Core" Version="0.2.0" />
+    <ProjectReference Include="../Galago.Courier.Application/Galago.Courier.Application.csproj" />
+    <ProjectReference Include="../Galago.Courier.Contracts/Galago.Courier.Contracts.csproj" />
+    <ProjectReference Include="../Galago.Courier.Infrastructure/Galago.Courier.Infrastructure.csproj" />
+    <ProjectReference Include="../Galago.Courier.Persistence/Galago.Courier.Persistence.csproj" />
+  </ItemGroup>
+</Project>
