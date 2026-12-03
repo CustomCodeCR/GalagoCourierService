@@ -23,7 +23,7 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.1.0" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.1.1" })).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
 group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");

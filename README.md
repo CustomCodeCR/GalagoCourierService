@@ -1,6 +1,6 @@
 # GalagoCourierService
 
-Candidate 0.1.0 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
+Candidate 0.1.1 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
 
 ## API (authenticated, scopes required)
 - GET /api/courier/miami-lockers?page=1&pageSize=25&search=...

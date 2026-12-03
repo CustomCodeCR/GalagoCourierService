@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "GalagoCourierService",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "ecosystemVersion": null,
   "releaseId": "DH-20261203-GALAGO-COURIER-INITIAL",
   "releaseStatus": "candidate-central-version-ci-staging-pending"
