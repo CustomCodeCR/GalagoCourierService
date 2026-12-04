@@ -26,10 +26,10 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.6.0" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = typeof(CreateLockerHandler).Assembly.GetName().Version?.ToString(3) })).AllowAnonymous();
 app.MapGet("/ready", async Task<IResult> (ILockerSequenceStore sequence,CancellationToken ct) =>
 {
-    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.6.0" }); }
+    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version=typeof(CreateLockerHandler).Assembly.GetName().Version?.ToString(3) }); }
     catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(503); }
 }).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
