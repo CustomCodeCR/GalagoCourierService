@@ -1,0 +1,38 @@
+name: Courier candidate CI
+on:
+  push:
+    branches: ['feature/**']
+  pull_request:
+    branches: [develop, master]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: courier
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: courier_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U courier" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      COURIER_TEST_POSTGRES: Host=localhost;Port=5432;Database=courier_ci;Username=courier;Password=test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Authenticate GitHub NuGet
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet nuget update source github --username "$GITHUB_ACTOR" --password "$GITHUB_TOKEN" --store-password-in-clear-text --configfile NuGet.Config
+      - run: dotnet restore GalagoCourierService.slnx --configfile NuGet.Config
+      - run: dotnet build GalagoCourierService.slnx -c Release --no-restore
+      - run: dotnet test GalagoCourierService.slnx -c Release --no-build
+      - name: Verify component version
+        run: python3 scripts/verify_version.py

@@ -1,0 +1,118 @@
+using System.Net.Mail;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using CustomCodeFramework.Cqrs.Commands;
+using CustomCodeFramework.Cqrs.Queries;
+using Galago.Courier.Contracts;
+using Galago.Courier.Domain;
+
+namespace Galago.Courier.Application;
+
+public interface ILockerStore
+{
+    Task<MiamiLocker?> Get(Guid id, CancellationToken ct);
+    Task<LockerPage> List(int page, int size, string? search, CancellationToken ct);
+    Task<MiamiLocker> Create(MiamiLocker item, Func<MiamiLocker, OutboxEvent[]> events, CancellationToken ct);
+    Task<bool> Update(MiamiLocker item, long expectedRevision, OutboxEvent[] events, CancellationToken ct);
+    Task<bool> Enqueue(OutboxEvent item, CancellationToken ct);
+}
+public interface ILockerSequenceStore
+{
+    Task<LockerSequenceState> Read(CancellationToken ct);
+    Task<LockerSequenceState> Configure(long next, long expected, string reason, string actor, CancellationToken ct);
+    Task<IReadOnlyList<MiamiLocker>> Import(ImportLockersRequest request, string actor, CancellationToken ct);
+}
+public sealed class LockerSequenceException(string code) : Exception(code) { public string Code { get; } = code; }
+public interface IHaciendaLookup { Task<HaciendaTaxpayer?> Lookup(string identification, CancellationToken ct); }
+public interface IAssignmentDocument { byte[] Render(MiamiLocker item); }
+public sealed class LockerConflictException : Exception { }
+public sealed record CreateLockerCommand(LockerRequest Request, string Actor) : ICommand<MiamiLocker>;
+public sealed record GetLockerQuery(Guid Id) : IQuery<MiamiLocker?>;
+
+public static class LockerRules
+{
+    public static string NormalizeIdentification(string value)
+    {
+        var id = Regex.Replace(value ?? "", @"[\s-]", "");
+        if (!Regex.IsMatch(id, @"^[0-9]{9,12}$")) throw new ArgumentException("Identificación inválida.");
+        return id;
+    }
+    static string Required(string? value, int max)
+    {
+        var result = value?.Trim() ?? "";
+        if (result.Length == 0 || result.Length > max || result.Any(char.IsControl)) throw new ArgumentException("Campo requerido o inválido.");
+        return result;
+    }
+    public static void Apply(MiamiLocker item, LockerRequest request)
+    {
+        item.Identification = NormalizeIdentification(request.Identification);
+        item.Executive = Required(request.Executive, 200);
+        item.Name = Required(request.Name, 200);
+        item.Email = Required(request.Email, 254);
+        if (!MailAddress.TryCreate(item.Email, out var parsed) || parsed.Address != item.Email) throw new ArgumentException("Correo inválido.");
+        item.Phone = Required(request.Phone, 40);
+        item.Address1USA = Required(request.Address1USA, 200);
+        item.Address2USA = Required(request.Address2USA, 200);
+        item.PhoneUSA = Required(request.PhoneUSA, 40);
+        item.PostalCodeUSA = Required(request.PostalCodeUSA, 12);
+        if (!Regex.IsMatch(item.PostalCodeUSA, @"^[0-9]{5}(-[0-9]{4})?$")) throw new ArgumentException("Código postal inválido.");
+    }
+}
+
+public sealed class LockerEvents(IAssignmentDocument pdf)
+{
+    public static string[] AddressLines(MiamiLocker item) => [
+        $"Nombre completo: {item.LockerNumber} {item.Name}",
+        $"Dirección 1: {item.Address1USA}",
+        $"Dirección 2: {item.Address2USA}",
+        $"Ciudad: {item.CityUSA}", $"Estado: {item.StateUSA}",
+        $"Código postal: {item.PostalCodeUSA}", "País: United States",
+        $"Teléfono: {item.PhoneUSA}"
+    ];
+    public static OutboxEvent Invalidation(MiamiLocker item)
+    {
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        return new OutboxEvent { Id = id, EventType = "courier.miami-locker.changed.v1", CreatedAtUtc = now, NextAttemptAtUtc = now,
+            PayloadJson = JsonSerializer.Serialize(new { eventId = id, eventType = "courier.miami-locker.changed.v1", schemaVersion = 1,
+                aggregateType = "miami-locker", aggregateId = item.Id.ToString("D"), aggregateVersion = item.Revision, occurredAtUtc = now,
+                producer = "GalagoCourierService", correlationId = id.ToString("D"), audienceRef = $"courier:miami-locker:{item.Id:D}",
+                payload = new { changedFields = new[] { "locker" } } }) };
+    }
+    public static readonly Guid SequenceResourceId = Guid.Parse("00000000-0000-4000-8000-000000000065");
+    public static OutboxEvent SequenceInvalidation(long next)
+    {
+        var id=Guid.NewGuid(); var now=DateTimeOffset.UtcNow;
+        return new OutboxEvent { Id=id, EventType="courier.sequence.changed.v1", CreatedAtUtc=now, NextAttemptAtUtc=now,
+            PayloadJson=JsonSerializer.Serialize(new { eventId=id,eventType="courier.sequence.changed.v1",schemaVersion=1,
+                aggregateType="sequence",aggregateId=SequenceResourceId.ToString("D"),aggregateVersion=next,occurredAtUtc=now,
+                producer="GalagoCourierService",correlationId=id.ToString("D"),audienceRef=$"courier:sequence:{SequenceResourceId:D}",
+                payload=new {changedFields=new[]{"sequence"}}}) };
+    }
+    public OutboxEvent Email(MiamiLocker item, Guid operationId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new OutboxEvent { Id = operationId, EventType = "notifications.notification.requested", CreatedAtUtc = now, NextAttemptAtUtc = now,
+            PayloadJson = JsonSerializer.Serialize(new {
+                notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = "miami-locker", entityId = item.Id.ToString("D"),
+                idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = $"Asignación de casillero Miami - {item.LockerNumber}",
+                body = $"Estimado cliente {item.Name}, buen día.\n\n¡Ya tienes asignado tu casillero Miami!\n\n{string.Join("\n", AddressLines(item))}\n\nUtiliza estos datos al ingresar tu dirección de envío en tus compras por Internet. Gracias por confiar en nuestro servicio de logística desde Miami a Costa Rica.",
+                recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
+                attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(pdf.Render(item)) } }
+            }) };
+    }
+}
+
+public sealed class CreateLockerHandler(ILockerStore store, LockerEvents events) : ICommandHandler<CreateLockerCommand, MiamiLocker>
+{
+    public Task<MiamiLocker> HandleAsync(CreateLockerCommand command, CancellationToken cancellationToken = default)
+    {
+        var item = new MiamiLocker { Id = Guid.NewGuid(), CreatedAtUtc = DateTimeOffset.UtcNow, CreatedBy = command.Actor };
+        LockerRules.Apply(item, command.Request);
+        return store.Create(item, saved => [LockerEvents.Invalidation(saved), events.Email(saved, Guid.NewGuid())], cancellationToken);
+    }
+}
+public sealed class GetLockerHandler(ILockerStore store) : IQueryHandler<GetLockerQuery, MiamiLocker?>
+{
+    public Task<MiamiLocker?> HandleAsync(GetLockerQuery query, CancellationToken cancellationToken = default) => store.Get(query.Id, cancellationToken);
+}
