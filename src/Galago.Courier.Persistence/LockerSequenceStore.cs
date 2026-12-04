@@ -47,40 +47,58 @@ public sealed class LockerSequenceStore(ServiceDbContext db) : ILockerSequenceSt
         await tx.CommitAsync(ct);
         return result;
     }
+    private static MiamiLocker Historical(ImportLockerRow row, string actor)
+    {
+        if(!LockerRules.TryParseHistoricalCode(row.LockerNumber,out var code,out var number))
+            throw new ArgumentException("Código histórico CF inválido.");
+        var item = new MiamiLocker { Id=Guid.NewGuid(), Number=number, HistoricalCode=code, CreatedAtUtc=DateTimeOffset.UtcNow,CreatedBy=actor };
+        LockerRules.Apply(item,LockerRules.WithCreateDefaults(row.Data ?? throw new ArgumentException("Datos requeridos.")));
+        LockerRules.QueueHacienda(item);
+        return item;
+    }
     public async Task<IReadOnlyList<MiamiLocker>> Import(ImportLockersRequest request,string actor,CancellationToken ct)
     {
         var reason=Reason(request.Reason);
         if(request.Rows is null || request.Rows.Count is <1 or >500) throw new ArgumentException("Importe entre 1 y 500 registros por lote.");
-        var rows=new List<MiamiLocker>();
-        foreach(var row in request.Rows)
-        {
-            var code=row.LockerNumber?.Trim();
-            if(code is null || !code.StartsWith("CF",StringComparison.OrdinalIgnoreCase) ||
-                !long.TryParse(code[2..],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out var number) ||
-                number<1 || number>=long.MaxValue || !string.Equals(code,MiamiLocker.FormatNumber(number),StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Código histórico CF inválido.");
-            var item=new MiamiLocker { Id=Guid.NewGuid(), Number=number, CreatedAtUtc=DateTimeOffset.UtcNow,CreatedBy=actor };
-            LockerRules.Apply(item,row.Data ?? throw new ArgumentException("Datos requeridos."));
-            rows.Add(item);
-        }
-        if(rows.Select(x=>x.Number).Distinct().Count()!=rows.Count || rows.Select(x=>x.Identification).Distinct().Count()!=rows.Count)
+        var rows=request.Rows.Select(row=>Historical(row,actor)).ToList();
+        if(rows.Select(x=>x.LockerNumber).Distinct(StringComparer.Ordinal).Count()!=rows.Count)
             throw new LockerSequenceException("courier.sequence.duplicate_import");
+        var result=await Persist(rows,actor,reason,false,ct);
+        return result.Rows;
+    }
+    public async Task<HistoricalExcelResult> ImportExcel(ParsedHistoricalExcel parsed,string reason,string actor,CancellationToken ct)
+    {
+        reason=Reason(reason);
+        var rows=parsed.Rows.Select(row=>Historical(row,actor)).ToList();
+        var result=await Persist(rows,actor,reason,true,ct);
+        return new HistoricalExcelResult(result.Rows.Count,result.Existing,result.Rows.Count(x=>x.HaciendaStatus=="pending"),parsed.Preview);
+    }
+    private async Task<(IReadOnlyList<MiamiLocker> Rows,int Existing)> Persist(List<MiamiLocker> rows,string actor,string reason,bool skipExisting,CancellationToken ct)
+    {
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         await Lock(db,ct);
         var state=await ReadState(db,ct);
         if(state.AutomaticEnabled) throw new LockerSequenceException("courier.sequence.import_closed");
+        var codes=rows.Select(x=>x.LockerNumber).ToArray();
+        var numbers=rows.Select(x=>x.Number).Distinct().ToArray();
+        var existingItems=await db.MiamiLockers.AsNoTracking()
+            .Where(x=>(x.HistoricalCode!=null && codes.Contains(x.HistoricalCode)) || (x.HistoricalCode==null && numbers.Contains(x.Number)))
+            .Select(x=>new {x.HistoricalCode,x.Number}).ToListAsync(ct);
+        var existingCodes=existingItems.Select(x=>x.HistoricalCode??MiamiLocker.FormatNumber(x.Number)).ToHashSet(StringComparer.Ordinal);
+        var existing=rows.RemoveAll(x=>existingCodes.Contains(x.LockerNumber));
+        if(existing>0&&!skipExisting) throw new LockerSequenceException("courier.sequence.duplicate_import");
+        if(rows.Count==0){await tx.CommitAsync(ct);return (rows,existing);}
         try
         {
             db.MiamiLockers.AddRange(rows);
             db.Outbox.AddRange(rows.Select(LockerEvents.Invalidation));
-            await db.SaveChangesAsync(ct);
             var last=Math.Max(state.NextNumber-1,rows.Max(x=>x.Number));
             await Advance(db,last,false,ct);
             await Audit(db,"historical_import",state.NextNumber,last+1,actor,reason,ct);
             db.Outbox.Add(LockerEvents.SequenceInvalidation(last+1));
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return rows;
+            return (rows,existing);
         }
         catch(DbUpdateException ex) when(ex.InnerException is PostgresException {SqlState:PostgresErrorCodes.UniqueViolation})
         { throw new LockerSequenceException("courier.sequence.duplicate_import"); }

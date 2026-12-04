@@ -22,6 +22,7 @@ public interface ILockerSequenceStore
     Task<LockerSequenceState> Read(CancellationToken ct);
     Task<LockerSequenceState> Configure(long next, long expected, string reason, string actor, CancellationToken ct);
     Task<IReadOnlyList<MiamiLocker>> Import(ImportLockersRequest request, string actor, CancellationToken ct);
+    Task<HistoricalExcelResult> ImportExcel(ParsedHistoricalExcel parsed, string reason, string actor, CancellationToken ct);
 }
 public sealed class LockerSequenceException(string code) : Exception(code) { public string Code { get; } = code; }
 public interface IHaciendaLookup { Task<HaciendaTaxpayer?> Lookup(string identification, CancellationToken ct); }
@@ -44,6 +45,34 @@ public static class LockerRules
         if (result.Length == 0 || result.Length > max || result.Any(char.IsControl)) throw new ArgumentException("Campo requerido o inválido.");
         return result;
     }
+    public static bool TryNormalizeIdentification(string? value, out string id)
+    {
+        id = Regex.Replace(value ?? "", @"[\s-]", "");
+        return Regex.IsMatch(id, @"\A[0-9]{9,12}\z");
+    }
+    public static string NormalizeName(string? value) => Required(Required(value, 200).ToUpperInvariant(), 200);
+    static string Optional(string? value, int max)
+    {
+        var result = value?.Trim() ?? "";
+        if (result.Length > max || result.Any(char.IsControl)) throw new ArgumentException("Campo histórico inválido.");
+        return result;
+    }
+    public static bool CanNotify(MiamiLocker item) => MailAddress.TryCreate(item.Email, out var parsed) && parsed.Address == item.Email;
+    public static bool TryParseHistoricalCode(string? value, out string code, out long number)
+    {
+        code = (value ?? "").Trim().ToUpperInvariant();
+        number = 0;
+        return code.Length <= 32 && Regex.IsMatch(code, @"\ACF[0-9]+\z") &&
+            long.TryParse(code[2..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out number) &&
+            number > 0 && number < long.MaxValue;
+    }
+    public static void QueueHacienda(MiamiLocker item)
+    {
+        item.HaciendaAttempts = 0;
+        item.HaciendaStatus = string.IsNullOrWhiteSpace(item.Identification) ? "notRequested" :
+            TryNormalizeIdentification(item.Identification, out _) ? "pending" : "invalid";
+        item.HaciendaNextAttemptAtUtc = item.HaciendaStatus == "pending" ? DateTimeOffset.UtcNow : null;
+    }
     public static string? NormalizeSjoAccount(string? value)
     {
         var code = value?.Trim().ToUpperInvariant();
@@ -63,14 +92,17 @@ public static class LockerRules
     };
     public static void Apply(MiamiLocker item, LockerRequest request)
     {
-        item.Identification = NormalizeIdentification(request.Identification);
+        var historical = item.HistoricalCode is not null;
+        item.Identification = historical
+            ? (TryNormalizeIdentification(request.Identification, out var normalized) ? normalized : Optional(request.Identification, 64))
+            : (string.IsNullOrWhiteSpace(request.Identification) ? "" : NormalizeIdentification(request.Identification));
         // Older clients omit the additive field: preserve an already assigned account.
         if (request.SjoAccountNumber is not null) item.SjoAccountNumber = NormalizeSjoAccount(request.SjoAccountNumber);
         item.Executive = Required(request.Executive, 200);
-        item.Name = Required(Required(request.Name, 200).ToUpperInvariant(), 200);
-        item.Email = Required(request.Email, 254);
-        if (!MailAddress.TryCreate(item.Email, out var parsed) || parsed.Address != item.Email) throw new ArgumentException("Correo inválido.");
-        item.Phone = Required(request.Phone, 40);
+        item.Name = NormalizeName(request.Name);
+        item.Email = historical ? Optional(request.Email, 254) : Required(request.Email, 254);
+        if (!historical && !CanNotify(item)) throw new ArgumentException("Correo inválido.");
+        item.Phone = historical ? Optional(request.Phone, 40) : Required(request.Phone, 40);
         item.Address1USA = Required(request.Address1USA, 200);
         item.Address2USA = Required(request.Address2USA, 200);
         item.PhoneUSA = Required(request.PhoneUSA, 40);
