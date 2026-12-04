@@ -23,3 +23,5 @@ Branches: develop staging, master production, feature branch for development.
 Add COURIER_DB=galago_courier, COURIER_HTTP_URL=http://courier-api:8080, COURIER_DATABASE_APPLY_MIGRATIONS=true to each protected environment. Set COURIER_WEB_ORIGIN to the environment's actual browser origin. DholeSystem compose uses existing isolated PostgreSQL, Redis and JWT variables. API and workers have no published host ports. /ready checks the locker sequence in PostgreSQL. Staging workflow provisions only galago_courier. Production workflow is manual; promote only after verified staging.
 
 Realtime resources: courier.miami-locker (owner scope), courier.sequence (administrator only), module.courier (reauthorized against original resource on every delivery). Stable outbox event IDs are used for client deduplication and REST reconciliation.
+
+Administrative endpoints require the appropriate `courier.miami-locker.sequence.read`, `courier.miami-locker.sequence.manage` or `courier.miami-locker.import` scope AND a superuser role. Operational roles do not bypass authorization. PDF shares read permission.
