@@ -51,7 +51,7 @@ group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest req
 }).RequireAuthorization("Scope:courier.miami-locker.import");
 group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}/realtime-access", async Task<IResult> (Guid id,ILockerStore store,CancellationToken ct) =>
-    await store.Get(id,ct) is not null ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
+    await store.Exists(id,ct) ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHaciendaLookup lookup, CancellationToken ct) =>
 {
@@ -81,6 +81,16 @@ group.MapPut("/{id:guid}", async Task<IResult> (Guid id, long revision, LockerRe
     } catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
     catch (LockerConflictException) { return Results.Conflict(new { code="courier.locker.identification_exists" }); }
 }).RequireAuthorization("Scope:courier.miami-locker.update");
+group.MapDelete("/{id:guid}", async Task<IResult> (Guid id, long revision, ILockerStore store, HttpContext http, CancellationToken ct) =>
+{
+    if (Actor(http) is not { } actor) return Results.Forbid();
+    var item = await store.Get(id, ct);
+    if (item is null) return Results.NotFound();
+    if (revision != item.Revision) return Results.Conflict(new { code = "courier.locker.revision_conflict" });
+    item.IsActive = false; item.Revision++; item.UpdatedBy = actor; item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+    return await store.Update(item, revision, [LockerEvents.Invalidation(item)], ct)
+        ? Results.Ok(new { deleted = true }) : Results.Conflict(new { code = "courier.locker.revision_conflict" });
+}).RequireAuthorization("Scope:courier.miami-locker.delete");
 group.MapGet("/{id:guid}/pdf", async Task<IResult> (Guid id, ILockerStore store, IAssignmentDocument pdf, CancellationToken ct) =>
     await store.Get(id, ct) is { } item ? Results.File(pdf.Render(item), "application/pdf", $"Asignacion-{item.LockerNumber}.pdf") : Results.NotFound()
 ).RequireAuthorization("Scope:courier.miami-locker.read");

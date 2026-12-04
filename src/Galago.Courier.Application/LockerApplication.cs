@@ -11,6 +11,7 @@ namespace Galago.Courier.Application;
 public interface ILockerStore
 {
     Task<MiamiLocker?> Get(Guid id, CancellationToken ct);
+    Task<bool> Exists(Guid id, CancellationToken ct);
     Task<LockerPage> List(int page, int size, string? search, CancellationToken ct);
     Task<MiamiLocker> Create(MiamiLocker item, Func<MiamiLocker, OutboxEvent[]> events, CancellationToken ct);
     Task<bool> Update(MiamiLocker item, long expectedRevision, OutboxEvent[] events, CancellationToken ct);
@@ -50,6 +51,16 @@ public static class LockerRules
         if (!Regex.IsMatch(code, @"\ASJO[0-9]{1,29}\z")) throw new ArgumentException("Número de cuenta SJO inválido.");
         return code;
     }
+    public static LockerRequest WithCreateDefaults(LockerRequest request) => request with
+    {
+        SjoAccountNumber = request.SjoAccountNumber ?? "SJO609340",
+        Address1USA = request.Address1USA ?? "1350 NW 121ST AVE",
+        Address2USA = request.Address2USA ?? "STE 689 EDIFICIO IFS PUERTA 1",
+        PhoneUSA = request.PhoneUSA ?? "+1 (305) 714-0023",
+        PostalCodeUSA = request.PostalCodeUSA ?? "33182-1542",
+        CityUSA = request.CityUSA ?? "Miami",
+        StateUSA = request.StateUSA ?? "Florida"
+    };
     public static void Apply(MiamiLocker item, LockerRequest request)
     {
         item.Identification = NormalizeIdentification(request.Identification);
@@ -63,6 +74,8 @@ public static class LockerRules
         item.Address1USA = Required(request.Address1USA, 200);
         item.Address2USA = Required(request.Address2USA, 200);
         item.PhoneUSA = Required(request.PhoneUSA, 40);
+        if (request.CityUSA is not null) item.CityUSA = Required(request.CityUSA, 100);
+        if (request.StateUSA is not null) item.StateUSA = Required(request.StateUSA, 100);
         item.PostalCodeUSA = Required(request.PostalCodeUSA, 12);
         if (!Regex.IsMatch(item.PostalCodeUSA, @"^[0-9]{5}(-[0-9]{4})?$")) throw new ArgumentException("Código postal inválido.");
     }
@@ -83,7 +96,7 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
         $"Dirección 2: {ShippingAddress2(item)}",
         $"Ciudad: {item.CityUSA}", $"Estado: {item.StateUSA}",
         $"Código postal: {item.PostalCodeUSA}", "País: United States",
-        $"Teléfono: {item.PhoneUSA}"
+        $"Teléfono: {item.PhoneUSA}", "Email: info@cargalotodousa.com"
     ];
     public static OutboxEvent Invalidation(MiamiLocker item)
     {
@@ -112,7 +125,7 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
             PayloadJson = JsonSerializer.Serialize(new {
                 notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = "miami-locker", entityId = item.Id.ToString("D"),
                 idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = $"Asignación de casillero Miami - {item.LockerNumber}",
-                body = $"Estimado cliente {item.Name}, buen día.\n\n¡Ya tienes asignado tu casillero Miami!\n\n{string.Join("\n", AddressLines(item))}\n\nUtiliza estos datos al ingresar tu dirección de envío en tus compras por Internet. Gracias por confiar en nuestro servicio de logística desde Miami a Costa Rica.",
+                body = $"Estimado cliente {item.Name}, buen día.\n\n¡Ya tienes asignado tu casillero Miami!\n\n{string.Join("\n", AddressLines(item))}\n\nUtiliza estos datos al ingresar tu dirección de envío en tus compras por Internet. Cualquier duda estamos para servirle por WhatsApp +506 7006-8909.\n\nGracias por unirte a nuestra red de logística especializada en carga desde Miami a Costa Rica.\nGerencia CargaloTodo",
                 recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
                 attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(pdf.Render(item)) } }
             }) };
@@ -124,7 +137,7 @@ public sealed class CreateLockerHandler(ILockerStore store, LockerEvents events)
     public Task<MiamiLocker> HandleAsync(CreateLockerCommand command, CancellationToken cancellationToken = default)
     {
         var item = new MiamiLocker { Id = Guid.NewGuid(), CreatedAtUtc = DateTimeOffset.UtcNow, CreatedBy = command.Actor };
-        LockerRules.Apply(item, command.Request);
+        LockerRules.Apply(item, LockerRules.WithCreateDefaults(command.Request));
         return store.Create(item, saved => [LockerEvents.Invalidation(saved), events.Email(saved, Guid.NewGuid())], cancellationToken);
     }
 }
