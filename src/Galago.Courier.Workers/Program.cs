@@ -4,9 +4,22 @@ using Galago.Courier.Persistence;
 using Galago.Courier.Workers;
 using Microsoft.EntityFrameworkCore;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ServiceDbContext>(o => o.UseNpgsql(builder.Configuration["Postgres:ConnectionString"] ?? throw new InvalidOperationException("Postgres connection required.")));
 builder.Services.AddCustomCodeRedis(builder.Configuration);
 builder.Services.AddCustomCodeRedisStreams(builder.Configuration);
+builder.WebHost.UseUrls("http://+:8081");
+builder.Services.AddSingleton<OutboxWorkerHealth>();
 builder.Services.AddHostedService<OutboxWorker>();
-await builder.Build().RunAsync();
+var app = builder.Build();
+app.MapGet("/health", (OutboxWorkerHealth health) =>
+{
+    var ready = health.IsReady(DateTimeOffset.UtcNow);
+    return Results.Json(new
+    {
+        service = "GalagoCourierWorkers",
+        status = ready ? "Ready" : "Unavailable",
+        version = typeof(OutboxWorker).Assembly.GetName().Version?.ToString(3)
+    }, statusCode: ready ? 200 : 503);
+});
+await app.RunAsync();
