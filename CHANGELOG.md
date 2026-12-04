@@ -1,3 +1,13 @@
+## 0.7.1 - 2026-12-04 (candidate)
+- Record explicit master promotion authorization; retain exact successful staging tree requirement. No business logic changes.
+
+## 0.7.0 - 2026-12-04 (candidate)
+- Default editable US shipping details and SJO account on creation; optional editable city/state, preserve legacy imports. Add revision-checked soft deletion and realtime invalidation. Complete assignment PDF/email contact and shipping instructions. Preserve the monitoring release and worker health. Staging validation pending.
+
+## 0.6.0 - 2026-12-04 · DH-20261204-GALAGO-MONITORING-1930
+
+- MINOR: expose internal worker readiness based on completed outbox cycles; report failed/stalled batches as unhealthy, without exposing event or customer data. No schema change. CI/staging pending.
+
 ## 0.5.1 - 2026-12-04 (candidate)
 - Restore isolated Courier production promotion on an authorized master release with exact successful staged tree verification, retain environment approval and explicit manual approval for dispatch. Verify the public Gateway and Courier origin readiness/version and protected paths. No schema or data changes.
 

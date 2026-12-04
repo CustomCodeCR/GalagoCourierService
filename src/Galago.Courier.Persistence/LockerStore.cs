@@ -7,11 +7,12 @@ using Npgsql;
 namespace Galago.Courier.Persistence;
 public sealed class LockerStore(ServiceDbContext db) : ILockerStore
 {
-    public Task<MiamiLocker?> Get(Guid id, CancellationToken ct) => db.MiamiLockers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+    public Task<MiamiLocker?> Get(Guid id, CancellationToken ct) => db.MiamiLockers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
+    public Task<bool> Exists(Guid id, CancellationToken ct) => db.MiamiLockers.AsNoTracking().AnyAsync(x => x.Id == id, ct);
     public async Task<LockerPage> List(int page, int size, string? search, CancellationToken ct)
     {
         page = Math.Clamp(page, 1, 1000000); size = Math.Clamp(size, 1, 100);
-        var q = db.MiamiLockers.AsNoTracking();
+        var q = db.MiamiLockers.AsNoTracking().Where(x => x.IsActive);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();

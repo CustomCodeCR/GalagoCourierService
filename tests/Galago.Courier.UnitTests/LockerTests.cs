@@ -26,6 +26,21 @@ namespace Galago.Courier.UnitTests;
         Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("STE 689 SJO609340"));
         Assert.IsFalse(LockerEvents.Invalidation(item).PayloadJson.Contains("SJO609340"));
     }
+    [TestMethod] public void NewDefaultsAndCustomAddressAreIndependent()
+    {
+        var request = new Galago.Courier.Contracts.LockerRequest("123456789","Executive","Client","test@example.invalid","555",null!,null!,null!,null!);
+        var defaults=LockerRules.WithCreateDefaults(request);
+        var item=new MiamiLocker();
+        LockerRules.Apply(item,defaults);
+        Assert.AreEqual("SJO609340",item.SjoAccountNumber);
+        Assert.AreEqual("1350 NW 121ST AVE",item.Address1USA);
+        Assert.AreEqual("STE 689 EDIFICIO IFS PUERTA 1 SJO609340",LockerEvents.ShippingAddress2(item));
+        Assert.AreEqual("33182-1542",item.PostalCodeUSA);
+        LockerRules.Apply(item,defaults with { SjoAccountNumber="SJO123", CityUSA="Doral", StateUSA="Florida", Address2USA="Suite 12" });
+        Assert.AreEqual("Suite 12 SJO123",LockerEvents.ShippingAddress2(item));
+        Assert.AreEqual("Doral",item.CityUSA);
+        Assert.IsTrue(Encoding.ASCII.GetString(new AssignmentPdf().Render(item)).Contains("7006-8909"));
+    }
     [TestMethod] public void PdfAndEmailContainAssignment()
     {
         var item = new MiamiLocker { Id=Guid.NewGuid(), Number=10848, Name="Cliente de prueba", Email="test@example.invalid", Address1USA="Test street", Address2USA="Suite 1", PostalCodeUSA="33182", PhoneUSA="555-0100" };
