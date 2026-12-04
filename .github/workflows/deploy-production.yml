@@ -26,7 +26,7 @@ jobs:
           POSTGRES_DB: courier_ci
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U courier' --health-interval 10s --health-timeout 5s --health-retries 5
+          --health-cmd "pg_isready -U courier" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       COURIER_TEST_POSTGRES: Host=localhost;Port=5432;Database=courier_ci;Username=courier;Password=test-only
     steps:
