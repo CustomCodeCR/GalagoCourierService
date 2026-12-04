@@ -1,4 +1,4 @@
-## [0.6.0] - 2026-12-04 · DH-20261204-GALAGO-MONITORING-1930
+## 0.6.0 - 2026-12-04 · DH-20261204-GALAGO-MONITORING-1930
 
 - MINOR: expose internal worker readiness based on completed outbox cycles; report failed/stalled batches as unhealthy, without exposing event or customer data. No schema change. CI/staging pending.
 
