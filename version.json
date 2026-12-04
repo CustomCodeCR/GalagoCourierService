@@ -7,5 +7,5 @@
   "releaseId": "DH-20261204-COURIER-HISTORICAL-1960",
   "releaseStatus": "candidate-ci-staging-pending",
   "businessReleaseId": "DH-20261204-COURIER-HISTORICAL-1960",
-  "productionPromotionAuthorized": false
+  "productionPromotionAuthorized": true
 }
