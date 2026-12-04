@@ -1,3 +1,6 @@
+## 0.5.1 - 2026-12-04 (candidate)
+- Restore isolated Courier production promotion on an authorized master release with exact successful staged tree verification, retain environment approval and explicit manual approval for dispatch. Verify the public Gateway and Courier origin readiness/version and protected paths. No schema or data changes.
+
 ## 0.5.0 - 2026-12-04 (candidate)
 - Add independent optional SJO account with normalized format, additive migration, historical import, search and assignment PDF/email suite formatting. Preserve CF sequence, existing records, scopes and realtime invalidations.
 
