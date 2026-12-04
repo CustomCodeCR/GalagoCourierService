@@ -19,14 +19,18 @@ public sealed class HaciendaLookup(HttpClient client, IMemoryCache cache) : IHac
         {
             if (cache.TryGetValue(key, out hit)) return hit;
             using var response = await client.GetAsync("https://api.hacienda.go.cr/fe/ae?identificacion=" + Uri.EscapeDataString(id), ct);
-            if (response.StatusCode == HttpStatusCode.NotFound) return null;
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                cache.Set<HaciendaTaxpayer?>(key,null,TimeSpan.FromHours(1));
+                return null;
+            }
             response.EnsureSuccessStatusCode();
             using var doc = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: ct) ?? throw new JsonException();
             var root = doc.RootElement;
             var name = root.TryGetProperty("nombre", out var value) ? value.GetString() : null;
             if (string.IsNullOrWhiteSpace(name)) throw new JsonException("Hacienda did not return a name.");
             var type = root.TryGetProperty("tipoIdentificacion", out var t) ? t.GetString() : null;
-            var result = new HaciendaTaxpayer(id, name.Trim(), type);
+            var result = new HaciendaTaxpayer(id, name.Trim().ToUpperInvariant(), type);
             cache.Set(key, result, TimeSpan.FromHours(12));
             return result;
         }
