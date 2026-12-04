@@ -20,8 +20,12 @@ namespace Galago.Courier.IntegrationTests;
         try { await store.Create(new MiamiLocker(),_=>[],default); Assert.Fail("Automatic creation must be blocked."); }
         catch(LockerSequenceException e) { Assert.AreEqual("courier.sequence.not_enabled",e.Code); }
         LockerRequest Data(string id)=>new(id,"Executive","Client","test@example.invalid","555","Street","Suite","555","33182");
-        var imported=await sequence.Import(new([new("CF10846",Data("123456781")),new("CF10847",Data("123456782"))],"Migration"),"admin",default);
+        var imported=await sequence.Import(new([new("CF10846",Data("123456781") with { SjoAccountNumber = "sjo609340" }),new("CF10847",Data("123456782"))],"Migration"),"admin",default);
         Assert.AreEqual(2,imported.Count);
+        var sjoPage = await store.List(1,25,"sjo609340",default);
+        Assert.AreEqual(1,sjoPage.Total);
+        Assert.AreEqual("SJO609340",((List<MiamiLocker>)sjoPage.Items).Single().SjoAccountNumber);
+        Assert.AreEqual("CF10846",((List<MiamiLocker>)sjoPage.Items).Single().LockerNumber);
         Assert.AreEqual(0,await db.Outbox.CountAsync(x=>x.EventType=="notifications.notification.requested"));
         var state=await sequence.Read(default); Assert.AreEqual(10848L,state.NextNumber); Assert.IsFalse(state.AutomaticEnabled);
         try { await sequence.Import(new([new("CF10847",Data("123456784")),new("CF10849",Data("123456785"))],"Duplicate"),"admin",default); Assert.Fail("Duplicate must roll back."); }

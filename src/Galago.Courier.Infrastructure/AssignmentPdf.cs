@@ -10,6 +10,7 @@ public sealed class AssignmentPdf : IAssignmentDocument
     public byte[] Render(MiamiLocker item)
     {
         var lines = new List<string> { "GALAGO COURIER", "Asignación de casillero Miami", "", $"Estimado cliente {item.Name}, buen día.", "¡Ya tienes asignado tu casillero Miami!", "", $"Número de casillero: {item.LockerNumber}", "" };
+        if (!string.IsNullOrEmpty(item.SjoAccountNumber)) lines.Add($"Número de cuenta SJO: {item.SjoAccountNumber}");
         lines.AddRange(LockerEvents.AddressLines(item));
         lines.AddRange(["", "Cómo agregar esta dirección en tus compras por Internet:", "Copia cada dato en su campo correspondiente al registrar el envío.", "Gracias por confiar en nuestro servicio de Miami a Costa Rica."]);
         var body = new StringBuilder("BT /F1 12 Tf 50 750 Td 16 TL\n");

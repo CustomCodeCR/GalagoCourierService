@@ -6,6 +6,7 @@ public sealed class MiamiLocker
     public long Number { get; set; }
     public string LockerNumber => FormatNumber(Number);
     public static string FormatNumber(long number) => "CF" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string? SjoAccountNumber { get; set; }
     public string Identification { get; set; } = "";
     public string Executive { get; set; } = "";
     public string Name { get; set; } = "";
