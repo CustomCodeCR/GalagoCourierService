@@ -5,7 +5,7 @@ public sealed class MiamiLocker
     public Guid Id { get; set; }
     public long Number { get; set; }
     public string LockerNumber => FormatNumber(Number);
-    public static string FormatNumber(long number) => $"MIA{number:D6}";
+    public static string FormatNumber(long number) => "CF" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public string Identification { get; set; } = "";
     public string Executive { get; set; } = "";
     public string Name { get; set; } = "";

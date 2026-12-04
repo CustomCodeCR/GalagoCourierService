@@ -1,6 +1,6 @@
 # GalagoCourierService
 
-Candidate 0.1.1 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
+Candidate 0.1.2 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
 
 ## API (authenticated, scopes required)
 - GET /api/courier/miami-lockers?page=1&pageSize=25&search=...
@@ -11,7 +11,7 @@ Candidate 0.1.1 — Miami locker administration, modeled on DholeConfigService (
 - GET /api/courier/miami-lockers/{id}/pdf — PDF download.
 - POST /api/courier/miami-lockers/{id}/notifications?operationId=<uuid> — explicit resend; reuse operationId on retries.
 
-The initial proposed number format is MIA000001. Never reuse numbers; gaps are normal. One locker per normalized ID is an initial business assumption. Executive is free text. Miami/Florida fixed, ZIP per address. USA warehouse address and phone must be supplied by authorized caller; no real client or warehouse data in source.
+The locker code is CF followed by its numeric identity without zero padding (CF10848, CF10849, ...). The first number on a new database is provisionally 10848; before production, reconcile the sequence with any historical assignments and advance it above the maximum already issued. Migration advances only, preserves existing numbers, and never rewinds the sequence. Gaps after rollbacks are normal. One locker per normalized ID is an initial business assumption. Executive is free text. Miami/Florida fixed, ZIP per address. USA warehouse address and phone must be supplied by authorized caller; no real client or warehouse data in source.
 
 Configure Postgres__ConnectionString (dedicated Courier database), Auth__Jwt__Issuer/Audience/SecretKey from authorized Auth configuration, Redis__ConnectionString. Run migration via API with Database__ApplyMigrations=true once before starting worker. Do not enable migration against another service's database. Notification event follows the actual DholeNotificationsService Redis contract, including contentBase64 and idempotencyKey. The PDF is a text-based first version, inspired by the assignment document; no production logo or contact details embedded. Email delivery is asynchronous; queued does not mean sent.
 

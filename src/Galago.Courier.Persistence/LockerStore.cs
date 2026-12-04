@@ -15,7 +15,7 @@ public sealed class LockerStore(ServiceDbContext db) : ILockerStore
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();
-            var number = term.StartsWith("mia") && long.TryParse(term[3..], out var n) ? n : -1;
+            var number = term.StartsWith("cf", StringComparison.Ordinal) && long.TryParse(term[2..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : -1;
             q = q.Where(x => x.Name.ToLower().Contains(term) || x.Identification.Contains(term) || x.Email.ToLower().Contains(term) || x.Number == number);
         }
         return new LockerPage(page, size, await q.CountAsync(ct), await q.OrderByDescending(x => x.Number).Skip((page-1)*size).Take(size).ToListAsync(ct));

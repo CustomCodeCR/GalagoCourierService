@@ -19,6 +19,17 @@ namespace Galago.Courier.IntegrationTests;
             var saved=await store.Create(locker, x=>[new OutboxEvent{Id=Guid.NewGuid(),EventType="test",PayloadJson="{}",CreatedAtUtc=DateTimeOffset.UtcNow,NextAttemptAtUtc=DateTimeOffset.UtcNow}],default);
             ids.Add(saved.Number);
         }
-        Assert.AreNotEqual(ids[0],ids[1]); Assert.AreEqual(2,await db.Outbox.CountAsync());
+        Assert.AreEqual(10848L,ids[0]); Assert.AreEqual(10849L,ids[1]); Assert.AreEqual(2,await db.Outbox.CountAsync());
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
+        {
+            await using var concurrentDb = new ServiceDbContext(options);
+            var concurrentStore = new LockerStore(concurrentDb);
+            var locker = new MiamiLocker { Id=Guid.NewGuid(), Identification=(223456780+i).ToString(), Name="Concurrent", CreatedAtUtc=DateTimeOffset.UtcNow, CreatedBy="test" };
+            return await concurrentStore.Create(locker, _=>[], default);
+        }));
+        CollectionAssert.AreEqual(Enumerable.Range(10850,8).Select(i=>(long)i).ToArray(),results.Select(x=>x.Number).OrderBy(x=>x).ToArray());
+        var page = await store.List(1,25,"cf10849",default);
+        Assert.AreEqual(1,page.Total);
+        Assert.AreEqual("CF10849", ((List<MiamiLocker>)page.Items).Single().LockerNumber);
     }
 }

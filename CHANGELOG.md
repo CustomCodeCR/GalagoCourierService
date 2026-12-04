@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 - 2026-12-03 (candidate)
+- Use CF plus the unpadded automatic locker number across API, PDF, email and search.
+- Advance PostgreSQL identity to at least 10848 without resetting existing assignments; add sequential/concurrent allocation and notification tests.
+
 ## 0.1.1 - 2026-12-03 (candidate)
 - Align frozen EF Core migration snapshot with PostgreSQL model; preserve migration validation.
 
