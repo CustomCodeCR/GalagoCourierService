@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "GalagoCourierService",
-  "version": "0.7.0",
-  "ecosystemVersion": "1.194.0",
-  "releaseId": "DH-20261204-MIAMI-ASSIGNMENT-1940",
+  "version": "0.7.1",
+  "ecosystemVersion": "1.194.1",
+  "releaseId": "DH-20261204-MIAMI-ASSIGNMENT-1941",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261204-MIAMI-ASSIGNMENT-1940",
-  "productionPromotionAuthorized": false
+  "businessReleaseId": "DH-20261204-MIAMI-ASSIGNMENT-1941",
+  "productionPromotionAuthorized": true
 }

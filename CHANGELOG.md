@@ -1,3 +1,6 @@
+## 0.7.1 - 2026-12-04 (candidate)
+- Record explicit master promotion authorization; retain exact successful staging tree requirement. No business logic changes.
+
 ## 0.7.0 - 2026-12-04 (candidate)
 - Default editable US shipping details and SJO account on creation; optional editable city/state, preserve legacy imports. Add revision-checked soft deletion and realtime invalidation. Complete assignment PDF/email contact and shipping instructions. Preserve the monitoring release and worker health. Staging validation pending.
 
