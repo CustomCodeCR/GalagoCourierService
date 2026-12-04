@@ -37,6 +37,7 @@ jobs:
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
         run: |
           python3 scripts/verify_version.py
+          python3 -m unittest discover -s scripts -p 'test_*.py'
           dotnet restore GalagoCourierService.slnx --configfile NuGet.Config
           dotnet build GalagoCourierService.slnx -c Release --no-restore
           dotnet test GalagoCourierService.slnx -c Release --no-build --no-restore
@@ -191,6 +192,17 @@ jobs:
           sleep 15
           test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker")" = "true 0"
           "${compose[@]}" ps courier-api courier-workers
+      - name: Verify Courier through staging Gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
+          origin=https://dhole-api.customcodecr.com
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 10 "$origin/api/health/courier" | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["service"]=="GalagoCourierService" and p["status"]=="Ready" and p["version"]==sys.argv[1]' "$expected"
+          for path in '/api/courier/miami-lockers?page=1&pageSize=25' '/api/courier/miami-lockers/sequence' '/api/courier/miami-lockers/hacienda/lookup'; do
+            code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin$path")"
+            test "$code" = 401 || { echo "::error::Courier route $path returned HTTP $code (expected 401)"; exit 1; }
+          done
       - name: Remove temporary environment files
         if: always()
         run: |
