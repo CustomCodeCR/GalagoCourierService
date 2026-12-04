@@ -24,6 +24,10 @@ namespace Galago.Courier.IntegrationTests;
         Assert.AreEqual(2,imported.Count);
         Assert.AreEqual(0,await db.Outbox.CountAsync(x=>x.EventType=="notifications.notification.requested"));
         var state=await sequence.Read(default); Assert.AreEqual(10848L,state.NextNumber); Assert.IsFalse(state.AutomaticEnabled);
+        try { await sequence.Import(new([new("CF10847",Data("123456784")),new("CF10849",Data("123456785"))],"Duplicate"),"admin",default); Assert.Fail("Duplicate must roll back."); }
+        catch(LockerSequenceException e) { Assert.AreEqual("courier.sequence.duplicate_import",e.Code); }
+        db.ChangeTracker.Clear();
+        Assert.AreEqual(2,await db.MiamiLockers.CountAsync());
         try { await sequence.Configure(10847,10848,"Invalid","admin",default); Assert.Fail("Cannot decrease."); }
         catch(LockerSequenceException e) { Assert.AreEqual("courier.sequence.changed_or_cannot_decrease",e.Code); }
         try { await sequence.Configure(10850,1,"Stale","admin",default); Assert.Fail("Cannot use stale expected value."); }

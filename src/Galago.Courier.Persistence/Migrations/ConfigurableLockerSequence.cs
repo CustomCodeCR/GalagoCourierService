@@ -28,7 +28,7 @@ BEGIN
         EXECUTE format('SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM %s',seq) INTO STRICT issued;
     END IF;
     INSERT INTO courier.locker_sequence(id,last_number,automatic_enabled) VALUES (1,GREATEST(used,issued),false);
-END $;
+END $$;
 """);
         migrationBuilder.Sql("""
 ALTER TABLE courier.miami_lockers ALTER COLUMN "Number" DROP IDENTITY IF EXISTS;
