@@ -1,3 +1,6 @@
+## 0.4.0 - 2026-12-03 (candidate)
+- Require explicit sequence read, manage and historical import scopes in addition to superuser restriction; retain all operation scopes.
+
 # Changelog
 
 ## 0.3.1 - 2026-12-04 (candidate)

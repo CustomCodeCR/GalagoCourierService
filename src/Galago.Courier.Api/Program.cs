@@ -26,29 +26,29 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.3.1" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.4.0" })).AllowAnonymous();
 app.MapGet("/ready", async Task<IResult> (ILockerSequenceStore sequence,CancellationToken ct) =>
 {
-    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.3.1" }); }
+    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.4.0" }); }
     catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(503); }
 }).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
 group.MapGet("/sequence", async Task<IResult> (ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
-    IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid());
+    IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid()).RequireAuthorization("Scope:courier.miami-locker.sequence.read");
 group.MapPut("/sequence", async Task<IResult> (ConfigureLockerSequenceRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
 {
     if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
     try { return Results.Ok(await store.Configure(request.NextNumber,request.ExpectedNextNumber,request.Reason,actor,ct)); }
     catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid",message=ex.Message }); }
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
-});
+}).RequireAuthorization("Scope:courier.miami-locker.sequence.manage");
 group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
 {
     if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
     try { return Results.Ok(await store.Import(request,actor,ct)); }
     catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid_import",message=ex.Message }); }
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
-});
+}).RequireAuthorization("Scope:courier.miami-locker.import");
 group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}/realtime-access", async Task<IResult> (Guid id,ILockerStore store,CancellationToken ct) =>
     await store.Get(id,ct) is not null ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
