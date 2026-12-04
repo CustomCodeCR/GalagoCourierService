@@ -5,19 +5,19 @@ using Galago.Courier.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Galago.Courier.Workers;
-public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWorker> logger, IConfiguration config) : BackgroundService
+public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWorker> logger, IConfiguration config, OutboxWorkerHealth health) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try { await Publish(stoppingToken); }
+            try { health.Record(await Publish(stoppingToken), DateTimeOffset.UtcNow); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception e) { logger.LogError("Outbox batch failed: {ErrorType}", e.GetType().Name); }
+            catch (Exception e) { health.Record(false, DateTimeOffset.UtcNow); logger.LogError("Outbox batch failed: {ErrorType}", e.GetType().Name); }
             await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
         }
     }
-    private async Task Publish(CancellationToken ct)
+    private async Task<bool> Publish(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ServiceDbContext>();
@@ -28,6 +28,7 @@ public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWork
         var now = DateTimeOffset.UtcNow;
         var rows = await db.Outbox.Where(x => x.PublishedAtUtc == null && x.Attempts < 5 && x.NextAttemptAtUtc <= now)
             .OrderBy(x => x.CreatedAtUtc).Take(20).ToListAsync(ct);
+        var successful = true;
         foreach (var item in rows)
         {
             try
@@ -43,6 +44,7 @@ public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWork
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
+                successful = false;
                 item.Attempts++;
                 item.LastError=e.GetType().Name;
                 item.NextAttemptAtUtc=DateTimeOffset.UtcNow.AddSeconds(Math.Pow(2,item.Attempts)*10);
@@ -50,5 +52,6 @@ public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWork
             }
         }
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return successful;
     }
 }

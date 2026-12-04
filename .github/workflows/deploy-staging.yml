@@ -191,6 +191,9 @@ jobs:
           test -n "$worker"
           sleep 15
           test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker")" = "true 0"
+          worker_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$worker")"
+          test -n "$worker_ip"
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --max-time 5 "http://$worker_ip:8081/health" | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["service"]=="GalagoCourierWorkers" and p["status"]=="Ready" and p["version"]==sys.argv[1]' "$expected_version"
           "${compose[@]}" ps courier-api courier-workers
       - name: Verify Courier through staging Gateway
         shell: bash
