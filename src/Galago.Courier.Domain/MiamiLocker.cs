@@ -4,7 +4,11 @@ public sealed class MiamiLocker
 {
     public Guid Id { get; set; }
     public long Number { get; set; }
-    public string LockerNumber => FormatNumber(Number);
+    public string? HistoricalCode { get; set; }
+    public string LockerNumber => HistoricalCode ?? FormatNumber(Number);
+    public string HaciendaStatus { get; set; } = "notRequested";
+    public int HaciendaAttempts { get; set; }
+    public DateTimeOffset? HaciendaNextAttemptAtUtc { get; set; }
     public static string FormatNumber(long number) => "CF" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public string? SjoAccountNumber { get; set; }
     public string Identification { get; set; } = "";

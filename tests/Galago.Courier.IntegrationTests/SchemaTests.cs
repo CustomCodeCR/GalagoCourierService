@@ -32,6 +32,22 @@ namespace Galago.Courier.IntegrationTests;
         catch(LockerSequenceException e) { Assert.AreEqual("courier.sequence.duplicate_import",e.Code); }
         db.ChangeTracker.Clear();
         Assert.AreEqual(2,await db.MiamiLockers.CountAsync());
+        var padded=await sequence.Import(new([new("CF010846",Data("") with { Name="José Peña", Email="", Phone="" }),new("CF00042",Data("")),new("CF00043",Data("123456781"))],"Preserve historical codes"),"admin",default);
+        Assert.AreEqual(3,padded.Count);
+        Assert.AreEqual("CF010846",padded[0].LockerNumber);
+        Assert.AreEqual("JOSÉ PEÑA",padded[0].Name);
+        Assert.AreEqual("notRequested",padded[0].HaciendaStatus);
+        Assert.AreEqual("pending",padded[2].HaciendaStatus);
+        Assert.AreEqual(1,(await store.List(1,25,"CF010846",default)).Total);
+        Assert.AreEqual(1,(await store.List(1,25,"CF10846",default)).Total);
+        var preview=new HistoricalExcelPreview(2,0,0,0,[],0,2,0,2,0,0,0,10846);
+        var excel=new ParsedHistoricalExcel([new("CF010846",Data("")),new("CF00044",Data(""))],preview);
+        var first=await sequence.ImportExcel(excel,"Excel retry","admin",default);
+        Assert.AreEqual(1,first.Imported); Assert.AreEqual(1,first.AlreadyExisting);
+        var retry=await sequence.ImportExcel(excel,"Excel retry","admin",default);
+        Assert.AreEqual(0,retry.Imported); Assert.AreEqual(2,retry.AlreadyExisting);
+        Assert.AreEqual(10848L,(await sequence.Read(default)).NextNumber);
+        Assert.AreEqual(0,await db.Outbox.CountAsync(x=>x.EventType=="notifications.notification.requested"));
         try { await sequence.Configure(10847,10848,"Invalid","admin",default); Assert.Fail("Cannot decrease."); }
         catch(LockerSequenceException e) { Assert.AreEqual("courier.sequence.changed_or_cannot_decrease",e.Code); }
         try { await sequence.Configure(10850,1,"Stale","admin",default); Assert.Fail("Cannot use stale expected value."); }
