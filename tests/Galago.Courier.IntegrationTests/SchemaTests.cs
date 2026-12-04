@@ -53,5 +53,14 @@ namespace Galago.Courier.IntegrationTests;
         Assert.AreEqual("CF10851",((List<MiamiLocker>)page.Items).Single().LockerNumber);
         Assert.AreEqual(10858L,(await sequence.Read(default)).NextNumber);
         Assert.AreEqual(8,await db.Outbox.CountAsync(x=>x.EventType=="test"));
+        var removed = await store.Get(results[0].Id,default);
+        Assert.IsNotNull(removed);
+        var revision=removed!.Revision;
+        removed.IsActive=false; removed.Revision++; removed.UpdatedBy="supervisor"; removed.UpdatedAtUtc=DateTimeOffset.UtcNow;
+        Assert.IsTrue(await store.Update(removed,revision,[LockerEvents.Invalidation(removed)],default));
+        Assert.IsNull(await store.Get(removed.Id,default));
+        Assert.IsTrue(await store.Exists(removed.Id,default));
+        Assert.AreEqual(0,(await store.List(1,25,removed.LockerNumber,default)).Total);
+        Assert.AreEqual(10858L,(await sequence.Read(default)).NextNumber);
     }
 }

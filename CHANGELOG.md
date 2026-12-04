@@ -1,3 +1,6 @@
+## 0.6.0 - 2026-12-04 (candidate)
+- Default editable US shipping details and SJO account on creation; optional editable city/state, preserve legacy imports. Add revision-checked soft deletion and realtime invalidation. Complete assignment PDF/email contact and shipping instructions. Staging validation pending.
+
 ## 0.5.1 - 2026-12-04 (candidate)
 - Restore isolated Courier production promotion on an authorized master release with exact successful staged tree verification, retain environment approval and explicit manual approval for dispatch. Verify the public Gateway and Courier origin readiness/version and protected paths. No schema or data changes.
 

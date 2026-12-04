@@ -9,10 +9,10 @@ public sealed class AssignmentPdf : IAssignmentDocument
         b < 32 || b >= 127 || b == 40 || b == 41 || b == 92 ? "\\" + Convert.ToString(b, 8).PadLeft(3, '0') : ((char)b).ToString()));
     public byte[] Render(MiamiLocker item)
     {
-        var lines = new List<string> { "GALAGO COURIER", "Asignación de casillero Miami", "", $"Estimado cliente {item.Name}, buen día.", "¡Ya tienes asignado tu casillero Miami!", "", $"Número de casillero: {item.LockerNumber}", "" };
+        var lines = new List<string> { "CARGALOTODO | DHOLE COURIER", "ASIGNACIÓN DE CASILLERO MIAMI", "", $"Estimado cliente {item.Name}, buen día.", "¡YA TIENES ASIGNADO TU CASILLERO MIAMI!", "", $"Número de casillero: {item.LockerNumber}", "" };
         if (!string.IsNullOrEmpty(item.SjoAccountNumber)) lines.Add($"Número de cuenta SJO: {item.SjoAccountNumber}");
         lines.AddRange(LockerEvents.AddressLines(item));
-        lines.AddRange(["", "Cómo agregar esta dirección en tus compras por Internet:", "Copia cada dato en su campo correspondiente al registrar el envío.", "Gracias por confiar en nuestro servicio de Miami a Costa Rica."]);
+        lines.AddRange(["", "¿Cómo agregar esta dirección en tus compras por Internet?", "Copia los datos de arriba en los campos del formulario de envío:", "País / región: United States; nombre completo: código CF y nombre.", "Dirección de calle: usa las líneas 1 y 2 por separado.", "Ciudad, estado, código postal y teléfono: usa los valores indicados.", "", "Cualquier duda: WhatsApp +506 7006-8909", "Gracias por unirte a nuestra red de logística especializada", "en carga desde Miami a Costa Rica.", "Atte. Gerencia CargaloTodo", "", "Derechos reservados Cargalotodousa Sociedad Anónima | San José, Costa Rica"]);
         var body = new StringBuilder("BT /F1 12 Tf 50 750 Td 16 TL\n");
         foreach (var line in lines)
         {
