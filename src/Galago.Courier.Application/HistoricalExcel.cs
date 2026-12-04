@@ -32,7 +32,7 @@ public static class HistoricalExcel
                 throw new ArgumentException("Excel excede los límites de descompresión.");
             var workbook=Read(zip,"xl/workbook.xml");
             var relations=Read(zip,"xl/_rels/workbook.xml.rels");
-            var shared=zip.GetEntry("xl/sharedStrings.xml") is null ? [] :
+            string[] shared=zip.GetEntry("xl/sharedStrings.xml") is null ? [] :
                 Read(zip,"xl/sharedStrings.xml").Descendants(Main+"si").Select(Text).ToArray();
             foreach(var sheet in workbook.Descendants(Main+"sheet").Where(x=>(string?)x.Attribute("state") is not ("hidden" or "veryHidden")))
             {

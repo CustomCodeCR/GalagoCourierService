@@ -52,7 +52,7 @@ public sealed class LockerSequenceStore(ServiceDbContext db) : ILockerSequenceSt
         if(!LockerRules.TryParseHistoricalCode(row.LockerNumber,out var code,out var number))
             throw new ArgumentException("Código histórico CF inválido.");
         var item = new MiamiLocker { Id=Guid.NewGuid(), Number=number, HistoricalCode=code, CreatedAtUtc=DateTimeOffset.UtcNow,CreatedBy=actor };
-        LockerRules.Apply(item,LockerRules.WithCreateDefaults(row.Data ?? throw new ArgumentException("Datos requeridos.")));
+        LockerRules.Apply(item,row.Data ?? throw new ArgumentException("Datos requeridos."));
         LockerRules.QueueHacienda(item);
         return item;
     }
