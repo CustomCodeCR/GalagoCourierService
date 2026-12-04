@@ -33,7 +33,7 @@ CREATE TABLE courier.inbox ("EventId" uuid PRIMARY KEY, "ProcessedAtUtc" timesta
 [DbContext(typeof(ServiceDbContext))]
 public sealed class ServiceDbContextModelSnapshot : ModelSnapshot
 {
-    protected override void BuildModel(ModelBuilder modelBuilder) => CourierMigrationModel.Build(modelBuilder);
+    protected override void BuildModel(ModelBuilder modelBuilder) => ConfigurableLockerSequence.BuildModel(modelBuilder);
 }
 
 internal static class CourierMigrationModel

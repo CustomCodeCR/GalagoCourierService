@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-12-03 (candidate)
+- Administrator-configurable CF sequence following Operations IDTRA expected-number and reason safeguards.
+- Explicit historical import mode, automatic allocation disabled until activation, transactional allocation and sequence audit; suppress assignment emails for imports.
+
 ## 0.1.2 - 2026-12-03 (candidate)
 - Use CF plus the unpadded automatic locker number across API, PDF, email and search.
 - Advance PostgreSQL identity to at least 10848 without resetting existing assignments; add sequential/concurrent allocation and notification tests.

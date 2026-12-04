@@ -25,6 +25,12 @@ public sealed class LockerStore(ServiceDbContext db) : ILockerStore
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
+            await LockerSequenceStore.Lock(db, ct);
+            var state = await LockerSequenceStore.ReadState(db, ct);
+            if (!state.AutomaticEnabled) throw new LockerSequenceException("courier.sequence.not_enabled");
+            if (state.NextNumber >= long.MaxValue) throw new LockerSequenceException("courier.sequence.exhausted");
+            item.Number = state.NextNumber;
+            await LockerSequenceStore.Advance(db, item.Number, true, ct);
             db.MiamiLockers.Add(item);
             await db.SaveChangesAsync(ct);
             db.Outbox.AddRange(events(item));

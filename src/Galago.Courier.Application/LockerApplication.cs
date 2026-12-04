@@ -16,6 +16,13 @@ public interface ILockerStore
     Task<bool> Update(MiamiLocker item, long expectedRevision, OutboxEvent[] events, CancellationToken ct);
     Task<bool> Enqueue(OutboxEvent item, CancellationToken ct);
 }
+public interface ILockerSequenceStore
+{
+    Task<LockerSequenceState> Read(CancellationToken ct);
+    Task<LockerSequenceState> Configure(long next, long expected, string reason, string actor, CancellationToken ct);
+    Task<IReadOnlyList<MiamiLocker>> Import(ImportLockersRequest request, string actor, CancellationToken ct);
+}
+public sealed class LockerSequenceException(string code) : Exception(code) { public string Code { get; } = code; }
 public interface IHaciendaLookup { Task<HaciendaTaxpayer?> Lookup(string identification, CancellationToken ct); }
 public interface IAssignmentDocument { byte[] Render(MiamiLocker item); }
 public sealed class LockerConflictException : Exception { }

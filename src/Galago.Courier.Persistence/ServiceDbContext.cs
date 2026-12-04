@@ -14,7 +14,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options)
         var locker = model.Entity<MiamiLocker>();
         locker.ToTable("miami_lockers"); locker.HasKey(x => x.Id);
         locker.Ignore(x => x.LockerNumber);
-        locker.Property(x => x.Number).UseIdentityAlwaysColumn();
+        locker.Property(x => x.Number).ValueGeneratedNever().HasAnnotation("Npgsql:ValueGenerationStrategy", Npgsql.EntityFrameworkCore.PostgreSQL.Metadata.NpgsqlValueGenerationStrategy.None);
         locker.HasIndex(x => x.Number).IsUnique();
         locker.HasIndex(x => x.Identification).IsUnique();
         locker.Property(x => x.Revision).IsConcurrencyToken();

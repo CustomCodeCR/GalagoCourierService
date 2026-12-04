@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCustomCodeApiWithSwagger(title: "Galago Courier Service", version: "v1");
 builder.Services.AddDbContext<ServiceDbContext>(o => o.UseNpgsql(builder.Configuration["Postgres:ConnectionString"] ?? throw new InvalidOperationException("Postgres connection required."), n => n.MigrationsHistoryTable("__EFMigrationsHistory", "courier")));
 builder.Services.AddScoped<ILockerStore, LockerStore>();
+builder.Services.AddScoped<ILockerSequenceStore, LockerSequenceStore>();
 builder.Services.AddScoped<CreateLockerHandler>();
 builder.Services.AddScoped<GetLockerHandler>();
 builder.Services.AddScoped<LockerEvents>();
@@ -23,8 +24,24 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.1.2" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.2.0" })).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
+group.MapGet("/sequence", async Task<IResult> (ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
+    IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid());
+group.MapPut("/sequence", async Task<IResult> (ConfigureLockerSequenceRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
+{
+    if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
+    try { return Results.Ok(await store.Configure(request.NextNumber,request.ExpectedNextNumber,request.Reason,actor,ct)); }
+    catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid",message=ex.Message }); }
+    catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
+});
+group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
+{
+    if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
+    try { return Results.Ok(await store.Import(request,actor,ct)); }
+    catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid_import",message=ex.Message }); }
+    catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
+});
 group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHaciendaLookup lookup, CancellationToken ct) =>
@@ -40,6 +57,7 @@ group.MapPost("/", async Task<IResult> (LockerRequest request, CreateLockerHandl
     if (Actor(http) is not { } actor) return Results.Forbid();
     try { var item = await handler.HandleAsync(new CreateLockerCommand(request, actor), ct); return Results.Created($"/api/courier/miami-lockers/{item.Id}", item); }
     catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
+    catch (LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
     catch (LockerConflictException) { return Results.Conflict(new { code="courier.locker.identification_exists" }); }
 }).RequireAuthorization("Scope:courier.miami-locker.create");
 group.MapPut("/{id:guid}", async Task<IResult> (Guid id, long revision, LockerRequest request, ILockerStore store, HttpContext http, CancellationToken ct) =>
@@ -67,6 +85,11 @@ group.MapPost("/{id:guid}/notifications", async Task<IResult> (Guid id, Guid ope
     var created = await store.Enqueue(events.Email(item, scopedId), ct);
     return Results.Accepted(value: new { operationId, queued=created, duplicate=!created });
 }).RequireAuthorization("Scope:courier.miami-locker.notify");
+static bool IsAdmin(HttpContext http) => http.User.Identity?.IsAuthenticated == true &&
+    (new[] {"SuperAdmin","SuperUsuario","SuperUser"}.Any(http.User.IsInRole) ||
+     http.User.Claims.Where(c=>c.Type is ClaimTypes.Role or "role" or "roles")
+         .SelectMany(c=>c.Value.Split([',',';'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries))
+         .Any(role=>new[]{"SuperAdmin","SuperUsuario","SuperUser"}.Contains(role,StringComparer.OrdinalIgnoreCase)));
 static string? Actor(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? http.User.FindFirstValue("sub");
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
 {
