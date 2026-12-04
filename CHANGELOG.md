@@ -1,3 +1,6 @@
+## 0.5.0 - 2026-12-04 (candidate)
+- Add independent optional SJO account with normalized format, additive migration, historical import, search and assignment PDF/email suite formatting. Preserve CF sequence, existing records, scopes and realtime invalidations.
+
 ## 0.4.0 - 2026-12-03 (candidate)
 - Require explicit sequence read, manage and historical import scopes in addition to superuser restriction; retain all operation scopes.
 

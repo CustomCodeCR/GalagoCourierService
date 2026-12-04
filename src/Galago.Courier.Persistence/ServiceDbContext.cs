@@ -18,6 +18,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options)
         locker.HasIndex(x => x.Number).IsUnique();
         locker.HasIndex(x => x.Identification).IsUnique();
         locker.Property(x => x.Revision).IsConcurrencyToken();
+        locker.Property(x => x.SjoAccountNumber).HasMaxLength(32);
         locker.Property(x => x.Identification).HasMaxLength(12);
         locker.Property(x => x.Executive).HasMaxLength(200);
         locker.Property(x => x.Name).HasMaxLength(200);
