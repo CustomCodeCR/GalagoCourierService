@@ -13,7 +13,8 @@ namespace Galago.Courier.UnitTests;
     {
         Assert.AreEqual("SJO609340", LockerRules.NormalizeSjoAccount(" sjo609340 "));
         Assert.IsNull(LockerRules.NormalizeSjoAccount(""));
-        Assert.ThrowsException<ArgumentException>(() => LockerRules.NormalizeSjoAccount("CF10848"));
+        try { LockerRules.NormalizeSjoAccount("CF10848"); Assert.Fail("CF is not a valid SJO account."); }
+        catch (ArgumentException) { }
         var item = new MiamiLocker { Number=10848, Name="Test", Email="test@example.invalid", SjoAccountNumber="SJO609340", Address2USA="STE 689 SJO609340" };
         Assert.AreEqual("CF10848", item.LockerNumber);
         Assert.AreEqual("STE 689 SJO609340", LockerEvents.ShippingAddress2(item));
