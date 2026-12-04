@@ -26,7 +26,7 @@ public sealed class HaciendaLookup(HttpClient client, IMemoryCache cache) : IHac
             var name = root.TryGetProperty("nombre", out var value) ? value.GetString() : null;
             if (string.IsNullOrWhiteSpace(name)) throw new JsonException("Hacienda did not return a name.");
             var type = root.TryGetProperty("tipoIdentificacion", out var t) ? t.GetString() : null;
-            var result = new HaciendaTaxpayer(id, name.Trim(), type);
+            var result = new HaciendaTaxpayer(id, name.Trim().ToUpperInvariant(), type);
             cache.Set(key, result, TimeSpan.FromHours(12));
             return result;
         }

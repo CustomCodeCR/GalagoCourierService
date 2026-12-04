@@ -67,7 +67,7 @@ public static class LockerRules
         // Older clients omit the additive field: preserve an already assigned account.
         if (request.SjoAccountNumber is not null) item.SjoAccountNumber = NormalizeSjoAccount(request.SjoAccountNumber);
         item.Executive = Required(request.Executive, 200);
-        item.Name = Required(request.Name, 200);
+        item.Name = Required(Required(request.Name, 200).ToUpperInvariant(), 200);
         item.Email = Required(request.Email, 254);
         if (!MailAddress.TryCreate(item.Email, out var parsed) || parsed.Address != item.Email) throw new ArgumentException("Correo inválido.");
         item.Phone = Required(request.Phone, 40);
