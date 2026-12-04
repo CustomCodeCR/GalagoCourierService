@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "GalagoCourierService",
-  "version": "0.5.0",
-  "ecosystemVersion": "1.192.0",
-  "releaseId": "DH-20261204-COURIER-SJO-1920",
+  "version": "0.5.1",
+  "ecosystemVersion": "1.192.4",
+  "releaseId": "DH-20261204-COURIER-PRODUCTION-1924",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261204-COURIER-SJO-1920"
+  "businessReleaseId": "DH-20261204-COURIER-PRODUCTION-1924",
+  "productionPromotionAuthorized": true
 }
