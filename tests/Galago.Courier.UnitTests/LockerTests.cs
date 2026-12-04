@@ -9,6 +9,22 @@ namespace Galago.Courier.UnitTests;
 {
     [TestMethod] public void NormalizesIdentificationAndFormatsNumber()
     { Assert.AreEqual("123456789", LockerRules.NormalizeIdentification("1-2345-6789")); Assert.AreEqual("CF10848", MiamiLocker.FormatNumber(10848)); Assert.AreEqual("CF10849", MiamiLocker.FormatNumber(10849)); Assert.AreEqual("CF100000", MiamiLocker.FormatNumber(100000)); Assert.AreEqual("CF1", MiamiLocker.FormatNumber(1)); }
+    [TestMethod] public void SjoAccountIsIndependentAndAppearsOnceInShippingSuite()
+    {
+        Assert.AreEqual("SJO609340", LockerRules.NormalizeSjoAccount(" sjo609340 "));
+        Assert.IsNull(LockerRules.NormalizeSjoAccount(""));
+        Assert.ThrowsException<ArgumentException>(() => LockerRules.NormalizeSjoAccount("CF10848"));
+        var item = new MiamiLocker { Number=10848, Name="Test", Email="test@example.invalid", SjoAccountNumber="SJO609340", Address2USA="STE 689 SJO609340" };
+        Assert.AreEqual("CF10848", item.LockerNumber);
+        Assert.AreEqual("STE 689 SJO609340", LockerEvents.ShippingAddress2(item));
+        item.Address2USA="STE 689";
+        Assert.AreEqual("STE 689 SJO609340", LockerEvents.ShippingAddress2(item));
+        var pdf = new AssignmentPdf();
+        Assert.IsTrue(Encoding.ASCII.GetString(pdf.Render(item)).Contains("STE 689 SJO609340"));
+        using var json = JsonDocument.Parse(new LockerEvents(pdf).Email(item, Guid.NewGuid()).PayloadJson);
+        Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("STE 689 SJO609340"));
+        Assert.IsFalse(LockerEvents.Invalidation(item).PayloadJson.Contains("SJO609340"));
+    }
     [TestMethod] public void PdfAndEmailContainAssignment()
     {
         var item = new MiamiLocker { Id=Guid.NewGuid(), Number=10848, Name="Cliente de prueba", Email="test@example.invalid", Address1USA="Test street", Address2USA="Suite 1", PostalCodeUSA="33182", PhoneUSA="555-0100" };

@@ -43,9 +43,18 @@ public static class LockerRules
         if (result.Length == 0 || result.Length > max || result.Any(char.IsControl)) throw new ArgumentException("Campo requerido o inválido.");
         return result;
     }
+    public static string? NormalizeSjoAccount(string? value)
+    {
+        var code = value?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(code)) return null;
+        if (!Regex.IsMatch(code, @"\ASJO[0-9]{1,29}\z")) throw new ArgumentException("Número de cuenta SJO inválido.");
+        return code;
+    }
     public static void Apply(MiamiLocker item, LockerRequest request)
     {
         item.Identification = NormalizeIdentification(request.Identification);
+        // Older clients omit the additive field: preserve an already assigned account.
+        if (request.SjoAccountNumber is not null) item.SjoAccountNumber = NormalizeSjoAccount(request.SjoAccountNumber);
         item.Executive = Required(request.Executive, 200);
         item.Name = Required(request.Name, 200);
         item.Email = Required(request.Email, 254);
@@ -61,10 +70,17 @@ public static class LockerRules
 
 public sealed class LockerEvents(IAssignmentDocument pdf)
 {
+    public static string ShippingAddress2(MiamiLocker item)
+    {
+        if (string.IsNullOrEmpty(item.SjoAccountNumber)) return item.Address2USA;
+        // The account is authoritative; avoid duplicating a legacy trailing SJO code.
+        var suite = Regex.Replace(item.Address2USA.Trim(), @"(?:^|\s+)SJO[0-9]+\z", "", RegexOptions.IgnoreCase).TrimEnd();
+        return string.IsNullOrEmpty(suite) ? item.SjoAccountNumber : $"{suite} {item.SjoAccountNumber}";
+    }
     public static string[] AddressLines(MiamiLocker item) => [
         $"Nombre completo: {item.LockerNumber} {item.Name}",
         $"Dirección 1: {item.Address1USA}",
-        $"Dirección 2: {item.Address2USA}",
+        $"Dirección 2: {ShippingAddress2(item)}",
         $"Ciudad: {item.CityUSA}", $"Estado: {item.StateUSA}",
         $"Código postal: {item.PostalCodeUSA}", "País: United States",
         $"Teléfono: {item.PhoneUSA}"
