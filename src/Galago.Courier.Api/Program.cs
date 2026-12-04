@@ -26,10 +26,10 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.3.0" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.3.1" })).AllowAnonymous();
 app.MapGet("/ready", async Task<IResult> (ILockerSequenceStore sequence,CancellationToken ct) =>
 {
-    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.3.0" }); }
+    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.3.1" }); }
     catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(503); }
 }).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
@@ -50,6 +50,8 @@ group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest req
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
 });
 group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
+group.MapGet("/{id:guid}/realtime-access", async Task<IResult> (Guid id,ILockerStore store,CancellationToken ct) =>
+    await store.Get(id,ct) is not null ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
 group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHaciendaLookup lookup, CancellationToken ct) =>
 {

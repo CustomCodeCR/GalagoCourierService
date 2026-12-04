@@ -41,6 +41,8 @@ public sealed class LockerSequenceStore(ServiceDbContext db) : ILockerSequenceSt
         if(state.NextNumber!=expected || next<state.NextNumber) throw new LockerSequenceException("courier.sequence.changed_or_cannot_decrease");
         await Advance(db,next-1,true,ct);
         await Audit(db,"configure",state.NextNumber,next,actor,reason,ct);
+        db.Outbox.Add(LockerEvents.SequenceInvalidation(next));
+        await db.SaveChangesAsync(ct);
         var result=await ReadState(db,ct);
         await tx.CommitAsync(ct);
         return result;
@@ -75,6 +77,8 @@ public sealed class LockerSequenceStore(ServiceDbContext db) : ILockerSequenceSt
             var last=Math.Max(state.NextNumber-1,rows.Max(x=>x.Number));
             await Advance(db,last,false,ct);
             await Audit(db,"historical_import",state.NextNumber,last+1,actor,reason,ct);
+            db.Outbox.Add(LockerEvents.SequenceInvalidation(last+1));
+            await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return rows;
         }

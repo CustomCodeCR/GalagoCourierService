@@ -22,6 +22,11 @@ namespace Galago.Courier.UnitTests;
         Assert.AreEqual("Asignacion-CF10848.pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("fileName").GetString());
         Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("CF10848 Cliente de prueba"));
         Assert.AreEqual("application/pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("contentType").GetString());
-        Assert.IsFalse(LockerEvents.Invalidation(item).PayloadJson.Contains(item.Email));
+        var invalidation=LockerEvents.Invalidation(item);
+        Assert.IsFalse(invalidation.PayloadJson.Contains(item.Email));
+        using var envelope=JsonDocument.Parse(invalidation.PayloadJson);
+        Assert.AreEqual($"courier:miami-locker:{item.Id:D}",envelope.RootElement.GetProperty("audienceRef").GetString());
+        using var sequence=JsonDocument.Parse(LockerEvents.SequenceInvalidation(10849).PayloadJson);
+        Assert.AreEqual($"courier:sequence:{LockerEvents.SequenceResourceId:D}",sequence.RootElement.GetProperty("audienceRef").GetString());
     }
 }

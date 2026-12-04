@@ -76,8 +76,18 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
         return new OutboxEvent { Id = id, EventType = "courier.miami-locker.changed.v1", CreatedAtUtc = now, NextAttemptAtUtc = now,
             PayloadJson = JsonSerializer.Serialize(new { eventId = id, eventType = "courier.miami-locker.changed.v1", schemaVersion = 1,
                 aggregateType = "miami-locker", aggregateId = item.Id.ToString("D"), aggregateVersion = item.Revision, occurredAtUtc = now,
-                producer = "GalagoCourierService", correlationId = id.ToString("D"), audienceRef = "courier:miami-lockers",
+                producer = "GalagoCourierService", correlationId = id.ToString("D"), audienceRef = $"courier:miami-locker:{item.Id:D}",
                 payload = new { changedFields = new[] { "locker" } } }) };
+    }
+    public static readonly Guid SequenceResourceId = Guid.Parse("00000000-0000-4000-8000-000000000065");
+    public static OutboxEvent SequenceInvalidation(long next)
+    {
+        var id=Guid.NewGuid(); var now=DateTimeOffset.UtcNow;
+        return new OutboxEvent { Id=id, EventType="courier.sequence.changed.v1", CreatedAtUtc=now, NextAttemptAtUtc=now,
+            PayloadJson=JsonSerializer.Serialize(new { eventId=id,eventType="courier.sequence.changed.v1",schemaVersion=1,
+                aggregateType="sequence",aggregateId=SequenceResourceId.ToString("D"),aggregateVersion=next,occurredAtUtc=now,
+                producer="GalagoCourierService",correlationId=id.ToString("D"),audienceRef=$"courier:sequence:{SequenceResourceId:D}",
+                payload=new {changedFields=new[]{"sequence"}}}) };
     }
     public OutboxEvent Email(MiamiLocker item, Guid operationId)
     {

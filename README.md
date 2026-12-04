@@ -1,6 +1,6 @@
 # GalagoCourierService
 
-Candidate 0.3.0 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
+Candidate 0.3.1 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
 
 ## API (authenticated, scopes required)
 - GET /api/courier/miami-lockers?page=1&pageSize=25&search=...
@@ -21,3 +21,5 @@ Branches: develop staging, master production, feature branch for development.
 
 ## Deployment
 Add COURIER_DB=galago_courier, COURIER_HTTP_URL=http://courier-api:8080, COURIER_DATABASE_APPLY_MIGRATIONS=true to each protected environment. Set COURIER_WEB_ORIGIN to the environment's actual browser origin. DholeSystem compose uses existing isolated PostgreSQL, Redis and JWT variables. API and workers have no published host ports. /ready checks the locker sequence in PostgreSQL. Staging workflow provisions only galago_courier. Production workflow is manual; promote only after verified staging.
+
+Realtime resources: courier.miami-locker (owner scope), courier.sequence (administrator only), module.courier (reauthorized against original resource on every delivery). Stable outbox event IDs are used for client deduplication and REST reconciliation.

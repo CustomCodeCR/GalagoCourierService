@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1 - 2026-12-04 (candidate)
+- Align locker invalidations with Notifications owner-authorized resource contract; emit sequence configuration and import invalidations transactionally. Add protected lightweight realtime access endpoint.
+
 ## 0.3.0 - 2026-12-04 (candidate)
 - Docker API/worker images, isolated database provisioning and staging deployment workflow; shared Auth JWT, readiness endpoint and Gateway configuration.
 
