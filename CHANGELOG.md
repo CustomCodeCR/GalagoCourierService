@@ -1,3 +1,8 @@
+## 0.8.1 - 2026-12-04 (candidate)
+
+- Accept normalized historical Excel headers (Código CF, Nombre normalizado, Identificación, Teléfono, Correo electrónico) as well as the original Dynamics export. Preserve historical CF values, contact mapping, duplicate quarantine and durable Hacienda enrichment; no automatic email or sequence activation.
+- Parameterize the XLSX regression test for both header formats.
+
 ## 0.8.0 - 2026-12-04
 
 - Preview and import Dynamics XLSX historical lockers using the existing import scope and migration mode; preserve CF codes including leading zeros and quarantine ambiguous duplicate codes.
