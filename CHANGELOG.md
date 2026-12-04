@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.3.1 - 2026-12-04 (candidate)
+- Align locker invalidations with Notifications owner-authorized resource contract; emit sequence configuration and import invalidations transactionally. Add protected lightweight realtime access endpoint.
+
+## 0.3.0 - 2026-12-04 (candidate)
+- Docker API/worker images, isolated database provisioning and staging deployment workflow; shared Auth JWT, readiness endpoint and Gateway configuration.
+
+## 0.2.0 - 2026-12-03 (candidate)
+- Administrator-configurable CF sequence following Operations IDTRA expected-number and reason safeguards.
+- Explicit historical import mode, automatic allocation disabled until activation, transactional allocation and sequence audit; suppress assignment emails for imports.
+
+## 0.1.2 - 2026-12-03 (candidate)
+- Use CF plus the unpadded automatic locker number across API, PDF, email and search.
+- Advance PostgreSQL identity to at least 10848 without resetting existing assignments; add sequential/concurrent allocation and notification tests.
+
+## 0.1.1 - 2026-12-03 (candidate)
+- Align frozen EF Core migration snapshot with PostgreSQL model; preserve migration validation.
+
+## 0.1.0 - 2026-12-03 (candidate)
+- Initial Miami locker API, taxpayer lookup, PostgreSQL schema, audit metadata, PDF assignment and notification outbox.
+- Redis Streams publisher and scoped API; integration with Gateway, Auth, SignalR and central release manifest pending validation.

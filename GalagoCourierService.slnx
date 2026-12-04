@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/Galago.Courier.Domain/Galago.Courier.Domain.csproj" />
+  <Project Path="src/Galago.Courier.Contracts/Galago.Courier.Contracts.csproj" />
+  <Project Path="src/Galago.Courier.Application/Galago.Courier.Application.csproj" />
+  <Project Path="src/Galago.Courier.Persistence/Galago.Courier.Persistence.csproj" />
+  <Project Path="src/Galago.Courier.Infrastructure/Galago.Courier.Infrastructure.csproj" />
+  <Project Path="src/Galago.Courier.Api/Galago.Courier.Api.csproj" />
+  <Project Path="src/Galago.Courier.Workers/Galago.Courier.Workers.csproj" />
+  <Project Path="tests/Galago.Courier.UnitTests/Galago.Courier.UnitTests.csproj" />
+  <Project Path="tests/Galago.Courier.IntegrationTests/Galago.Courier.IntegrationTests.csproj" />
+</Solution>
