@@ -47,15 +47,28 @@ public static class HistoricalExcel
                 for(int i=0;i<Math.Min(20,rows.Length);i++)
                 {
                     var header=Cells(rows[i],shared).ToDictionary(x=>x.Key,x=>Key(x.Value),StringComparer.Ordinal);
-                    string? Find(string key)=>header.FirstOrDefault(x=>x.Value==key).Key;
-                    var code=Find("codigo1");var name=Find("nombredecuenta");
+                    string? Find(params string[] keys)
+                    {
+                        foreach(var key in keys)
+                        {
+                            var matches=header.Where(x=>x.Value==key).Select(x=>x.Key).ToArray();
+                            if(matches.Length>1) throw new ArgumentException("El Excel tiene columnas duplicadas para el mismo campo.");
+                            if(matches.Length==1) return matches[0];
+                        }
+                        return null;
+                    }
+                    var code=Find("codigocf","codigo1","codigocasillero","casillero","lockernumber","codigo");
+                    var name=Find("nombrenormalizado","nombredecuenta","nombrecompleto","nombre","name");
                     if(code is null||name is null) continue;
                     if(rows.Length-i-1>MaxRows) throw new ArgumentException("El Excel supera 25.000 filas.");
-                    var idColumn=Find("identificacionident");var email=Find("correoelectronico");var phone=Find("numerodecentralita");var company=Find("compania");
+                    var idColumn=Find("identificacion","identificacionident","cedula","identification");
+                    var email=Find("correoelectronico","correo","email");
+                    var phone=Find("telefono","numerodecentralita","telefonoprincipal","phone");
+                    var company=Find("compania","empresa","company");
                     return ParseRows(rows.Skip(i+1),shared,code,name,idColumn,email,phone,company);
                 }
             }
-            throw new ArgumentException("No se encontró una hoja visible con las columnas Código 1 y Nombre de cuenta.");
+            throw new ArgumentException("No se encontró una hoja visible con las columnas de código CF y nombre. Se admite Código CF / Nombre normalizado o Código 1 / Nombre de cuenta.");
         }
         catch(Exception ex) when(ex is InvalidDataException or FormatException or XmlException or OverflowException)
         { throw new ArgumentException("El archivo no es un XLSX válido.",ex); }

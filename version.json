@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "GalagoCourierService",
-  "version": "0.8.0",
-  "ecosystemVersion": "1.196.0",
-  "releaseId": "DH-20261204-COURIER-HISTORICAL-1960",
+  "version": "0.8.1",
+  "ecosystemVersion": "3.0.3",
+  "releaseId": "DH-20261204-GALAGO-HISTORICAL-HEADERS-303",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261204-COURIER-HISTORICAL-1960",
-  "productionPromotionAuthorized": true
+  "businessReleaseId": "DH-20261204-GALAGO-HISTORICAL-HEADERS-303",
+  "productionPromotionAuthorized": false
 }
