@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using CustomCodeFramework.Api.DependencyInjection;
 using CustomCodeFramework.Api.Swagger;
+using CustomCodeFramework.Auth.DependencyInjection;
 using Galago.Courier.Application;
 using Galago.Courier.Contracts;
 using Galago.Courier.Infrastructure;
@@ -10,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCustomCodeApiWithSwagger(title: "Galago Courier Service", version: "v1");
+builder.Services.AddCustomCodeAuth(builder.Configuration, addJwt: true, addApiKeys: false);
 builder.Services.AddDbContext<ServiceDbContext>(o => o.UseNpgsql(builder.Configuration["Postgres:ConnectionString"] ?? throw new InvalidOperationException("Postgres connection required."), n => n.MigrationsHistoryTable("__EFMigrationsHistory", "courier")));
 builder.Services.AddScoped<ILockerStore, LockerStore>();
 builder.Services.AddScoped<ILockerSequenceStore, LockerSequenceStore>();
@@ -24,7 +26,12 @@ app.UseCustomCodeApi();
 if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.2.0" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { service = "GalagoCourierService", status = "Healthy", version = "0.3.0" })).AllowAnonymous();
+app.MapGet("/ready", async Task<IResult> (ILockerSequenceStore sequence,CancellationToken ct) =>
+{
+    try { await sequence.Read(ct); return Results.Ok(new { service = "GalagoCourierService", status="Ready", version="0.3.0" }); }
+    catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(503); }
+}).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
 group.MapGet("/sequence", async Task<IResult> (ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
     IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid());

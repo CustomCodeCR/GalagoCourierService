@@ -1,6 +1,6 @@
 # GalagoCourierService
 
-Candidate 0.2.0 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
+Candidate 0.3.0 — Miami locker administration, modeled on DholeConfigService (layered .NET 10, CustomCodeFramework API/CQRS and Redis Streams, EF Core/PostgreSQL, separate worker).
 
 ## API (authenticated, scopes required)
 - GET /api/courier/miami-lockers?page=1&pageSize=25&search=...
@@ -15,6 +15,9 @@ The locker code is CF followed by an unpadded numeric counter. Automatic allocat
 
 Configure Postgres__ConnectionString (dedicated Courier database), Auth__Jwt__Issuer/Audience/SecretKey from authorized Auth configuration, Redis__ConnectionString. Run migration via API with Database__ApplyMigrations=true once before starting worker. Do not enable migration against another service's database. Notification event follows the actual DholeNotificationsService Redis contract, including contentBase64 and idempotencyKey. The PDF is a text-based first version, inspired by the assignment document; no production logo or contact details embedded. Email delivery is asynchronous; queued does not mean sent.
 
-Realtime outbox emits only resource invalidations, no customer personal data. The Inbox table is reserved for incoming consumer integration; no inbound event is required for initial API. Gateway/SignalR consumer, Auth scopes, central audit events/manifest and UI are not included in this candidate. Failed events after five attempts need an operations/reconciliation path. No production workflow enabled. Verify CI, PostgreSQL migration, package permissions and staging before promotion. The central ecosystem release number is deliberately pending instead of guessing a published version.
+Realtime outbox emits only resource invalidations, no customer personal data. The Inbox table is reserved for incoming consumer integration; no inbound event is required for initial API. Gateway/SignalR consumer, Auth scopes, central audit events/manifest and UI are not included in this candidate. Failed events after five attempts need an operations/reconciliation path. No production workflow enabled. Verify CI, PostgreSQL migration, package permissions and staging before promotion. Coordinated ecosystem candidate 1.189.0; staging and live realtime integration are pending.
 
 Branches: develop staging, master production, feature branch for development.
+
+## Deployment
+Add COURIER_DB=galago_courier, COURIER_HTTP_URL=http://courier-api:8080, COURIER_DATABASE_APPLY_MIGRATIONS=true to each protected environment. Set COURIER_WEB_ORIGIN to the environment's actual browser origin. DholeSystem compose uses existing isolated PostgreSQL, Redis and JWT variables. API and workers have no published host ports. /ready checks the locker sequence in PostgreSQL. Staging workflow provisions only galago_courier. Production workflow is manual; promote only after verified staging.

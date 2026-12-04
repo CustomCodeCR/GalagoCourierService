@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0 - 2026-12-04 (candidate)
+- Docker API/worker images, isolated database provisioning and staging deployment workflow; shared Auth JWT, readiness endpoint and Gateway configuration.
+
 ## 0.2.0 - 2026-12-03 (candidate)
 - Administrator-configurable CF sequence following Operations IDTRA expected-number and reason safeguards.
 - Explicit historical import mode, automatic allocation disabled until activation, transactional allocation and sequence audit; suppress assignment emails for imports.
