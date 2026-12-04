@@ -1,3 +1,15 @@
+## 0.8.0 - 2026-12-04
+
+- Preview and import Dynamics XLSX historical lockers using the existing import scope and migration mode; preserve CF codes including leading zeros and quarantine ambiguous duplicate codes.
+- Accept historical accounts with missing contact or identification information; never generate new historical codes or send assignment emails during migration.
+- Resolve valid historical identifications through a durable, throttled Hacienda worker; retain uppercase source names on missing/invalid identification or lookup failure and emit realtime invalidations.
+- Preserve existing automatic numbering and manual duplicate-identification safeguards.
+
+## 0.7.2 - 2026-12-04
+
+- Normalize only customer locker names to uppercase on entry, Hacienda lookup, and persistence.
+- Keep historical import and sequence safeguards unchanged until migration conflicts are resolved.
+
 ## 0.7.1 - 2026-12-04 (candidate)
 - Record explicit master promotion authorization; retain exact successful staging tree requirement. No business logic changes.
 

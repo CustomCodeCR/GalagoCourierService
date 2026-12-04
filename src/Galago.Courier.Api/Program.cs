@@ -45,7 +45,22 @@ group.MapPut("/sequence", async Task<IResult> (ConfigureLockerSequenceRequest re
 group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
 {
     if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
-    try { return Results.Ok(await store.Import(request,actor,ct)); }
+    try
+    {
+        if(request.ExcelBase64 is { } excel)
+        {
+            if(request.Rows is { Count: > 0 }) throw new ArgumentException("Envíe el Excel o JSON, no ambos.");
+            var parsed=HistoricalExcel.Parse(excel);
+            if(request.PreviewOnly)
+            {
+                if((await store.Read(ct)).AutomaticEnabled) throw new LockerSequenceException("courier.sequence.import_closed");
+                return Results.Ok(parsed.Preview);
+            }
+            return Results.Ok(await store.ImportExcel(parsed,request.Reason,actor,ct));
+        }
+        if(request.PreviewOnly) throw new ArgumentException("Seleccione un archivo Excel.");
+        return Results.Ok(await store.Import(request,actor,ct));
+    }
     catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid_import",message=ex.Message }); }
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
 }).RequireAuthorization("Scope:courier.miami-locker.import");
@@ -76,7 +91,16 @@ group.MapPut("/{id:guid}", async Task<IResult> (Guid id, long revision, LockerRe
     if (item is null) return Results.NotFound();
     if (revision != item.Revision) return Results.Conflict(new { code="courier.locker.revision_conflict" });
     try {
-        LockerRules.Apply(item, request); item.Revision++; item.UpdatedBy=actor; item.UpdatedAtUtc=DateTimeOffset.UtcNow;
+        var priorId=item.Identification;
+        var priorName=item.Name;
+        LockerRules.Apply(item, request);
+        if(item.HistoricalCode is not null)
+        {
+            if(item.Identification!=priorId) LockerRules.QueueHacienda(item);
+            else if(item.Name!=priorName && item.HaciendaStatus=="pending")
+            { item.HaciendaStatus="manual"; item.HaciendaNextAttemptAtUtc=null; }
+        }
+        item.Revision++; item.UpdatedBy=actor; item.UpdatedAtUtc=DateTimeOffset.UtcNow;
         return await store.Update(item, revision, [LockerEvents.Invalidation(item)], ct) ? Results.Ok(item) : Results.Conflict();
     } catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
     catch (LockerConflictException) { return Results.Conflict(new { code="courier.locker.identification_exists" }); }
@@ -99,6 +123,7 @@ group.MapPost("/{id:guid}/notifications", async Task<IResult> (Guid id, Guid ope
     if (operationId == Guid.Empty) return Results.BadRequest(new { code="courier.notification.operation_required" });
     var item = await store.Get(id, ct);
     if (item is null) return Results.NotFound();
+    if (!LockerRules.CanNotify(item)) return Results.BadRequest(new { code="courier.notification.invalid_email", message="El casillero no tiene un correo válido." });
     // Scope the retry key to this locker (same operation on different lockers must not collide).
     var scopedId = new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{id:D}:{operationId:D}")).AsSpan(0,16));
     var created = await store.Enqueue(events.Email(item, scopedId), ct);

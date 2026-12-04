@@ -41,6 +41,15 @@ namespace Galago.Courier.UnitTests;
         Assert.AreEqual("Doral",item.CityUSA);
         Assert.IsTrue(Encoding.ASCII.GetString(new AssignmentPdf().Render(item)).Contains("7006-8909"));
     }
+    [TestMethod] public void OnlyCustomerNameIsNormalizedToUppercase()
+    {
+        var item = new MiamiLocker();
+        var request = new Galago.Courier.Contracts.LockerRequest("123456789", "Executive Name", "  María José Peña  ", "test@example.invalid", "555", null!, null!, null!, null!);
+        LockerRules.Apply(item, LockerRules.WithCreateDefaults(request));
+        Assert.AreEqual("MARÍA JOSÉ PEÑA", item.Name);
+        Assert.AreEqual("Executive Name", item.Executive);
+        Assert.AreEqual("test@example.invalid", item.Email);
+    }
     [TestMethod] public void PdfAndEmailContainAssignment()
     {
         var item = new MiamiLocker { Id=Guid.NewGuid(), Number=10848, Name="Cliente de prueba", Email="test@example.invalid", Address1USA="Test street", Address2USA="Suite 1", PostalCodeUSA="33182", PhoneUSA="555-0100" };
