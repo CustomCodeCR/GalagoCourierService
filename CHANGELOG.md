@@ -1,3 +1,7 @@
+## 0.8.3 - 2026-12-05 (candidate)
+
+- Send a complete branded CargaloTodo HTML assignment email with copyable bilingual shipping fields, highlighted CF, PDF attachment notice and WhatsApp contact. Encode all dynamic fields and preserve the existing outbox, Notifications SMTP and exact approved PDF template.
+
 ## 0.8.2 - 2026-12-05 (candidate)
 
 - Replace manual PDF text rendering with the approved CargaloTodo v2 DOCX, including branded header, highlighted locker code, bilingual copyable address fields, refined customer instructions and shared download/email rendering. Embed the exact approved template and convert with isolated LibreOffice profiles. Validate actual PDF text in CI; staging verification pending.
