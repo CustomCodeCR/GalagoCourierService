@@ -7,5 +7,5 @@
   "releaseId": "DH-20261205-COURIER-TEST-ASSIGNMENT-310",
   "releaseStatus": "candidate-ci-staging-pending",
   "businessReleaseId": "DH-20261205-COURIER-TEST-ASSIGNMENT-310",
-  "productionPromotionAuthorized": false
+  "productionPromotionAuthorized": true
 }
