@@ -117,4 +117,44 @@ namespace Galago.Courier.UnitTests;
         Assert.IsFalse(html.Contains("{{attachments}}"));
         Assert.IsFalse(html.Contains("[[NAME]]"));
     }
+
+    [TestMethod] public async Task AssignmentTestOnlyEnqueuesAndNeverCreatesOrChangesSequence()
+    {
+        var store = new TestOnlyStore();
+        var handler = new TestAssignmentHandler(store, new LockerEvents(new AssignmentPdf()));
+        var request = new Galago.Courier.Contracts.LockerRequest("", "Executive", "Cliente de ejemplo", "test@example.invalid", "555", null!, null!, null!, null!);
+        var operation = Guid.NewGuid();
+        Assert.IsTrue(await handler.HandleAsync(request, "actor", operation, CancellationToken.None));
+        Assert.IsFalse(await handler.HandleAsync(request, "actor", operation, CancellationToken.None));
+        Assert.AreEqual(1, store.Events.Count);
+        var message = store.Events.Single();
+        Assert.AreEqual("notifications.notification.requested", message.EventType);
+        using var json = JsonDocument.Parse(message.PayloadJson);
+        var root = json.RootElement;
+        Assert.AreEqual("[PRUEBA] Asignación de casillero Miami - CF-PRUEBA", root.GetProperty("subject").GetString());
+        Assert.AreEqual("miami-locker-test", root.GetProperty("entityType").GetString());
+        Assert.AreEqual("test@example.invalid", root.GetProperty("recipients")[0].GetProperty("address").GetString());
+        StringAssert.Contains(root.GetProperty("body").GetString()!, "No es una asignación válida");
+        var attachment = root.GetProperty("attachments")[0];
+        Assert.AreEqual("Asignacion-CF-PRUEBA.pdf", attachment.GetProperty("fileName").GetString());
+        var pdfText = PdfText(Convert.FromBase64String(attachment.GetProperty("contentBase64").GetString()!));
+        StringAssert.Contains(pdfText, "CF-PRUEBA");
+        StringAssert.Contains(pdfText, "PRUEBA - CLIENTE DE EJEMPLO");
+        Assert.IsFalse(LockerRules.TryParseHistoricalCode(TestAssignmentHandler.TestCode, out _, out _));
+    }
+
+    private sealed class TestOnlyStore : ILockerStore
+    {
+        public List<OutboxEvent> Events { get; } = [];
+        public Task<bool> Enqueue(OutboxEvent item, CancellationToken ct)
+        {
+            if (Events.Any(e => e.Id == item.Id)) return Task.FromResult(false);
+            Events.Add(item); return Task.FromResult(true);
+        }
+        public Task<MiamiLocker?> Get(Guid id, CancellationToken ct) => throw new InvalidOperationException("Test must not query lockers");
+        public Task<bool> Exists(Guid id, CancellationToken ct) => throw new InvalidOperationException("Test must not query lockers");
+        public Task<Galago.Courier.Contracts.LockerPage> List(int page, int size, string? search, CancellationToken ct) => throw new InvalidOperationException("Test must not query lockers");
+        public Task<MiamiLocker> Create(MiamiLocker item, Func<MiamiLocker, OutboxEvent[]> events, CancellationToken ct) => throw new InvalidOperationException("Test must not create a locker");
+        public Task<bool> Update(MiamiLocker item, long expectedRevision, OutboxEvent[] events, CancellationToken ct) => throw new InvalidOperationException("Test must not update a locker");
+    }
 }
