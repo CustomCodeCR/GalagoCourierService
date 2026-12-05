@@ -101,4 +101,20 @@ namespace Galago.Courier.UnitTests;
         }
         finally { folder.Delete(true); }
     }
+
+    [TestMethod] public void AssignmentEmailUsesBrandedHtmlAndEscapesCustomerFields()
+    {
+        var item = new MiamiLocker { Number=10848, Name="A & <script>alert(1)</script> {{attachments}}", Address1USA="1350 NW 121ST AVE", Address2USA="Suite 12", SjoAccountNumber="SJO123", CityUSA="Doral", StateUSA="Florida", PostalCodeUSA="33182", PhoneUSA="555-0100" };
+        var html = AssignmentEmail.Render(item);
+        StringAssert.StartsWith(html, "<!DOCTYPE html>");
+        StringAssert.Contains(html, "CargaloTodo");
+        StringAssert.Contains(html, "CF10848");
+        StringAssert.Contains(html, "Suite 12 SJO123");
+        StringAssert.Contains(html, "A &amp; &lt;script&gt;");
+        StringAssert.Contains(html, "https://wa.me/50670068909");
+        StringAssert.Contains(html, "Asignacion-CF10848.pdf");
+        Assert.IsFalse(html.Contains("<script>"));
+        Assert.IsFalse(html.Contains("{{attachments}}"));
+        Assert.IsFalse(html.Contains("[[NAME]]"));
+    }
 }
