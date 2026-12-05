@@ -16,6 +16,7 @@ builder.Services.AddDbContext<ServiceDbContext>(o => o.UseNpgsql(builder.Configu
 builder.Services.AddScoped<ILockerStore, LockerStore>();
 builder.Services.AddScoped<ILockerSequenceStore, LockerSequenceStore>();
 builder.Services.AddScoped<CreateLockerHandler>();
+builder.Services.AddScoped<TestAssignmentHandler>();
 builder.Services.AddScoped<GetLockerHandler>();
 builder.Services.AddScoped<LockerEvents>();
 builder.Services.AddSingleton<IAssignmentDocument, AssignmentPdf>();
@@ -76,6 +77,18 @@ group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHa
     catch (HttpRequestException e) { return Results.Problem(statusCode:e.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? 503 : 502, title:"Hacienda no está disponible."); }
     catch (JsonException) { return Results.Problem(statusCode:502, title:"Respuesta inválida de Hacienda."); }
 }).RequireAuthorization("Scope:courier.miami-locker.create");
+// Test only: this endpoint never creates a locker or reads/updates the sequence.
+group.MapPost("/test-assignment", async Task<IResult> (LockerRequest request, Guid operationId, TestAssignmentHandler handler, HttpContext http, CancellationToken ct) =>
+{
+    if (!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
+    if (operationId == Guid.Empty) return Results.BadRequest(new { code="courier.notification.operation_required" });
+    try
+    {
+        var queued = await handler.HandleAsync(request, actor, operationId, ct);
+        return Results.Accepted(value: new { operationId, queued, duplicate=!queued });
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
+}).RequireAuthorization("Scope:courier.miami-locker.create", "Scope:courier.miami-locker.notify");
 group.MapPost("/", async Task<IResult> (LockerRequest request, CreateLockerHandler handler, HttpContext http, CancellationToken ct) =>
 {
     if (Actor(http) is not { } actor) return Results.Forbid();

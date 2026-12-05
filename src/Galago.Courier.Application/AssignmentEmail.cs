@@ -14,7 +14,7 @@ public static class AssignmentEmail
     private static string Row(string label, string value) =>
         $"<tr><td width=\"38%\" style=\"padding:10px 12px;background:#fafafa;border-bottom:1px solid #e4e4e7;color:#555;font-weight:bold;vertical-align:top;\">{E(label)}</td><td style=\"padding:10px 12px;border-bottom:1px solid #e4e4e7;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;\">{E(value)}</td></tr>";
 
-    public static string Render(MiamiLocker item)
+    public static string Render(MiamiLocker item, bool isTest = false)
     {
         var rows = string.Concat(
             Row("Nombre completo / Full name", item.LockerNumber + " " + item.Name),
@@ -26,8 +26,9 @@ public static class AssignmentEmail
             Row("País / Country", "United States"),
             Row("Teléfono / Phone", item.PhoneUSA),
             Row("Correo / Email", "info@cargalotodousa.com"));
-        return Regex.Replace(Template, @"\[\[(NAME|CF|ROWS)\]\]", match => match.Groups[1].Value switch
+        return Regex.Replace(Template, @"\[\[(NAME|CF|ROWS|TEST_NOTICE)\]\]", match => match.Groups[1].Value switch
         {
+            "TEST_NOTICE" => isTest ? "<p style=\"padding:12px;border:2px solid #a90e19;color:#a90e19;font-weight:bold;\">PRUEBA INTERNA — No es una asignación válida. No utilices este código ni esta dirección para realizar compras.</p>" : "",
             "NAME" => E(item.Name), "CF" => E(item.LockerNumber), "ROWS" => rows,
             _ => throw new InvalidOperationException("Invalid assignment email token.")
         });
@@ -42,6 +43,7 @@ public static class AssignmentEmail
         <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e4e7;">
         <tr><td style="background:#a90e19;padding:22px 26px;color:#ffffff;"><div style="font-size:27px;font-weight:bold;letter-spacing:-0.8px;">CargaloTodo <span style="font-size:14px;letter-spacing:1px;">USA</span></div><div style="font-size:12px;margin-top:7px;">MIAMI · COSTA RICA</div></td></tr>
         <tr><td style="padding:26px;">
+        [[TEST_NOTICE]]
         <div style="font-size:11px;font-weight:bold;letter-spacing:1.3px;color:#a90e19;">CONFIRMACIÓN DE ASIGNACIÓN</div>
         <h1 style="font-size:25px;line-height:32px;margin:10px 0 16px;color:#202020;">¡Tu casillero Miami está listo!</h1>
         <p style="font-size:15px;line-height:23px;margin:0 0 12px;">Hola, <strong>[[NAME]]</strong>:</p>
