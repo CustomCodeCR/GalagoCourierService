@@ -1,3 +1,7 @@
+## 0.8.2 - 2026-12-05 (candidate)
+
+- Replace manual PDF text rendering with the approved CargaloTodo v2 DOCX, including branded header, highlighted locker code, bilingual copyable address fields, refined customer instructions and shared download/email rendering. Embed the exact approved template and convert with isolated LibreOffice profiles. Validate actual PDF text in CI; staging verification pending.
+
 ## 0.8.1 - 2026-12-04 (candidate)
 
 - Accept normalized historical Excel headers (Código CF, Nombre normalizado, Identificación, Teléfono, Correo electrónico) as well as the original Dynamics export. Preserve historical CF values, contact mapping, duplicate quarantine and durable Hacienda enrichment; no automatic email or sequence activation.
