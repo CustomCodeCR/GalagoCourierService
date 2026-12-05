@@ -1,3 +1,7 @@
+## 0.9.0 - 2026-12-05 (candidate)
+
+- Allow authorized administrators to test the assignment email and approved PDF using a visibly invalid CF-PRUEBA code. Enqueue only the notification with a stable retry key; never persist a locker, touch its sequence, close historical import or publish a locker change.
+
 ## 0.8.3 - 2026-12-05 (candidate)
 
 - Send a complete branded CargaloTodo HTML assignment email with copyable bilingual shipping fields, highlighted CF, PDF attachment notice and WhatsApp contact. Encode all dynamic fields and preserve the existing outbox, Notifications SMTP and exact approved PDF template.
