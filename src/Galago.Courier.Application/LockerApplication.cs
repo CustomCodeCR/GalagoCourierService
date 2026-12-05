@@ -157,7 +157,7 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
             PayloadJson = JsonSerializer.Serialize(new {
                 notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = "miami-locker", entityId = item.Id.ToString("D"),
                 idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = $"Asignación de casillero Miami - {item.LockerNumber}",
-                body = $"Estimado cliente {item.Name}, buen día.\n\n¡Ya tienes asignado tu casillero Miami!\n\n{string.Join("\n", AddressLines(item))}\n\nUtiliza estos datos al ingresar tu dirección de envío en tus compras por Internet. Cualquier duda estamos para servirle por WhatsApp +506 7006-8909.\n\nGracias por unirte a nuestra red de logística especializada en carga desde Miami a Costa Rica.\nGerencia CargaloTodo",
+                body = AssignmentEmail.Render(item),
                 recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
                 attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(pdf.Render(item)) } }
             }) };
