@@ -3,6 +3,7 @@ using Galago.Courier.Domain;
 using Galago.Courier.Infrastructure;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Text;
+using System.Diagnostics;
 using System.Text.Json;
 namespace Galago.Courier.UnitTests;
 [TestClass] public class LockerTests
@@ -21,7 +22,7 @@ namespace Galago.Courier.UnitTests;
         item.Address2USA="STE 689";
         Assert.AreEqual("STE 689 SJO609340", LockerEvents.ShippingAddress2(item));
         var pdf = new AssignmentPdf();
-        Assert.IsTrue(Encoding.ASCII.GetString(pdf.Render(item)).Contains("STE 689 SJO609340"));
+        Assert.IsTrue(PdfText(pdf.Render(item)).Contains("STE 689 SJO609340"));
         using var json = JsonDocument.Parse(new LockerEvents(pdf).Email(item, Guid.NewGuid()).PayloadJson);
         Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("STE 689 SJO609340"));
         Assert.IsFalse(LockerEvents.Invalidation(item).PayloadJson.Contains("SJO609340"));
@@ -39,7 +40,12 @@ namespace Galago.Courier.UnitTests;
         LockerRules.Apply(item,defaults with { SjoAccountNumber="SJO123", CityUSA="Doral", StateUSA="Florida", Address2USA="Suite 12" });
         Assert.AreEqual("Suite 12 SJO123",LockerEvents.ShippingAddress2(item));
         Assert.AreEqual("Doral",item.CityUSA);
-        Assert.IsTrue(Encoding.ASCII.GetString(new AssignmentPdf().Render(item)).Contains("7006-8909"));
+        var text = PdfText(new AssignmentPdf().Render(item));
+        StringAssert.Contains(text, "7006-8909");
+        StringAssert.Contains(text, "Doral");
+        Assert.AreEqual(2, System.Text.RegularExpressions.Regex.Matches(text, "Suite 12 SJO123").Count);
+        Assert.IsFalse(text.Contains("SJO609340"));
+        Assert.IsFalse(text.Contains("{{"));
     }
     [TestMethod] public void OnlyCustomerNameIsNormalizedToUppercase()
     {
@@ -55,13 +61,15 @@ namespace Galago.Courier.UnitTests;
         var item = new MiamiLocker { Id=Guid.NewGuid(), Number=10848, Name="Cliente de prueba", Email="test@example.invalid", Address1USA="Test street", Address2USA="Suite 1", PostalCodeUSA="33182", PhoneUSA="555-0100" };
         var pdf = new AssignmentPdf();
         var body = Encoding.ASCII.GetString(pdf.Render(item));
-        Assert.IsTrue(body.StartsWith("%PDF-1.4")); Assert.IsTrue(body.Contains("CF10848"));
+        Assert.IsTrue(pdf.Render(item).AsSpan(0,5).SequenceEqual("%PDF-"u8)); Assert.IsTrue(body.Contains("CF10848"));
         var operation=Guid.NewGuid(); var e=new LockerEvents(pdf).Email(item,operation);
         using var json=JsonDocument.Parse(e.PayloadJson);
         Assert.AreEqual(operation,e.Id); Assert.AreEqual("Email",json.RootElement.GetProperty("channel").GetString());
         Assert.AreEqual("Asignación de casillero Miami - CF10848",json.RootElement.GetProperty("subject").GetString());
         Assert.AreEqual("Asignacion-CF10848.pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("fileName").GetString());
         Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("CF10848 Cliente de prueba"));
+        var attachment = Convert.FromBase64String(json.RootElement.GetProperty("attachments")[0].GetProperty("contentBase64").GetString()!);
+        StringAssert.Contains(PdfText(attachment), "CF10848 Cliente de prueba");
         Assert.AreEqual("application/pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("contentType").GetString());
         var invalidation=LockerEvents.Invalidation(item);
         Assert.IsFalse(invalidation.PayloadJson.Contains(item.Email));
@@ -69,5 +77,23 @@ namespace Galago.Courier.UnitTests;
         Assert.AreEqual($"courier:miami-locker:{item.Id:D}",envelope.RootElement.GetProperty("audienceRef").GetString());
         using var sequence=JsonDocument.Parse(LockerEvents.SequenceInvalidation(10849).PayloadJson);
         Assert.AreEqual($"courier:sequence:{LockerEvents.SequenceResourceId:D}",sequence.RootElement.GetProperty("audienceRef").GetString());
+    }
+
+    private static string PdfText(byte[] bytes)
+    {
+        var folder = Directory.CreateTempSubdirectory("courier-test-");
+        try
+        {
+            var pdf = Path.Combine(folder.FullName, "sample.pdf");
+            File.WriteAllBytes(pdf, bytes);
+            var info = new ProcessStartInfo("pdftotext") { UseShellExecute=false, RedirectStandardOutput=true };
+            info.ArgumentList.Add("-layout"); info.ArgumentList.Add(pdf); info.ArgumentList.Add("-");
+            using var process = Process.Start(info)!;
+            var output = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(10000)) { process.Kill(true); Assert.Fail("pdftotext timed out"); }
+            Assert.AreEqual(0, process.ExitCode);
+            return output.GetAwaiter().GetResult();
+        }
+        finally { folder.Delete(true); }
     }
 }

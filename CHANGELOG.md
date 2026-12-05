@@ -1,3 +1,7 @@
+## 0.8.2 - 2026-12-05 (candidate)
+
+- Replace manual PDF text rendering with the original DOCX template, including branded header, graphical shipping form, editable address fields and shared download/email rendering. Embed the template and convert with isolated LibreOffice profiles. CI requires the actual binary template and converter; pending packaging and staging verification.
+
 ## 0.8.1 - 2026-12-04 (candidate)
 
 - Accept normalized historical Excel headers (Código CF, Nombre normalizado, Identificación, Teléfono, Correo electrónico) as well as the original Dynamics export. Preserve historical CF values, contact mapping, duplicate quarantine and durable Hacienda enrichment; no automatic email or sequence activation.

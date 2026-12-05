@@ -1,0 +1,3 @@
+# Original assignment template
+
+Add the normalized `Plantilla-Asignacion-Courier.docx` supplied with this release in this directory. The file retains the source logo, visual form, original content, styles and footer and exposes NAME, CF, FULL_NAME, ADDRESS1, ADDRESS2, CITY, STATE, POSTAL, PHONE in Word text runs (including both drawing and fallback textbox representations). The project intentionally fails to build without the binary template. Do not merge this draft until the exact template is present and CI and staging pass. Do not store customer-specific generated documents in the repository.
