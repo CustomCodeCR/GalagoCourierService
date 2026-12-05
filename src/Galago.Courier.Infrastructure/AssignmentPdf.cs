@@ -1,34 +1,117 @@
-using System.Text;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Galago.Courier.Application;
 using Galago.Courier.Domain;
 
 namespace Galago.Courier.Infrastructure;
+
+/// <summary>Fill the original branded DOCX and convert it, rather than recreating its layout.</summary>
 public sealed class AssignmentPdf : IAssignmentDocument
 {
-    private static string Escape(string input) => string.Concat(Encoding.Latin1.GetBytes(input).Select(b =>
-        b < 32 || b >= 127 || b == 40 || b == 41 || b == 92 ? "\\" + Convert.ToString(b, 8).PadLeft(3, '0') : ((char)b).ToString()));
+    private const string Template = "Galago.Courier.AssignmentTemplate.docx";
+    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static readonly Regex Token = new(@"\{\{([A-Z0-9_]+)\}\}", RegexOptions.CultureInvariant);
+    private static readonly SemaphoreSlim RenderSlots = new(2, 2);
+
     public byte[] Render(MiamiLocker item)
     {
-        var lines = new List<string> { "CARGALOTODO | DHOLE COURIER", "ASIGNACIÓN DE CASILLERO MIAMI", "", $"Estimado cliente {item.Name}, buen día.", "¡YA TIENES ASIGNADO TU CASILLERO MIAMI!", "", $"Número de casillero: {item.LockerNumber}", "" };
-        if (!string.IsNullOrEmpty(item.SjoAccountNumber)) lines.Add($"Número de cuenta SJO: {item.SjoAccountNumber}");
-        lines.AddRange(LockerEvents.AddressLines(item));
-        lines.AddRange(["", "¿Cómo agregar esta dirección en tus compras por Internet?", "Copia los datos de arriba en los campos del formulario de envío:", "País / región: United States; nombre completo: código CF y nombre.", "Dirección de calle: usa las líneas 1 y 2 por separado.", "Ciudad, estado, código postal y teléfono: usa los valores indicados.", "", "Cualquier duda: WhatsApp +506 7006-8909", "Gracias por unirte a nuestra red de logística especializada", "en carga desde Miami a Costa Rica.", "Atte. Gerencia CargaloTodo", "", "Derechos reservados Cargalotodousa Sociedad Anónima | San José, Costa Rica"]);
-        var body = new StringBuilder("BT /F1 12 Tf 50 750 Td 16 TL\n");
-        foreach (var line in lines)
+        if (!RenderSlots.Wait(TimeSpan.FromSeconds(30)))
+            throw new TimeoutException("Assignment document renderer is busy.");
+        DirectoryInfo? work = null;
+        try
         {
-            var segments = line.Length == 0 ? new[] { "" } : Enumerable.Range(0, (line.Length+69)/70).Select(i=>line.Substring(i*70,Math.Min(70,line.Length-i*70)));
-            foreach(var segment in segments) body.Append($"({Escape(segment)}) Tj T*\n");
+            work = Directory.CreateTempSubdirectory("courier-assignment-");
+            var input = Path.Combine(work.FullName, "assignment.docx");
+            var output = Path.Combine(work.FullName, "assignment.pdf");
+            File.WriteAllBytes(input, Populate(item));
+            var profile = new Uri(Path.Combine(work.FullName, "profile") + Path.DirectorySeparatorChar).AbsoluteUri;
+            var info = new ProcessStartInfo
+            {
+                FileName = "libreoffice", UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            foreach (var arg in new[] { "-env:UserInstallation=" + profile, "--headless", "--nologo",
+                "--nodefault", "--norestore", "--convert-to", "pdf:writer_pdf_Export",
+                "--outdir", work.FullName, input })
+                info.ArgumentList.Add(arg);
+            using var process = Process.Start(info) ?? throw new InvalidOperationException("Assignment PDF converter could not start.");
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(30000))
+            {
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                process.WaitForExit(5000);
+                throw new TimeoutException("Assignment PDF conversion timed out.");
+            }
+            // Do not include converter output or customer data in exception messages.
+            if (process.ExitCode != 0 || !File.Exists(output))
+                throw new InvalidOperationException("Assignment PDF conversion failed.");
+            _ = stdout.GetAwaiter().GetResult();
+            _ = stderr.GetAwaiter().GetResult();
+            var bytes = File.ReadAllBytes(output);
+            if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
+                throw new InvalidOperationException("Assignment converter returned an invalid document.");
+            return bytes;
         }
-        body.Append("ET\n");
-        var data = body.ToString();
-        var objects = new[] { "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", $"<< /Length {Encoding.ASCII.GetByteCount(data)} >>\nstream\n{data}endstream" };
-        using var output = new MemoryStream();
-        void Write(string text) => output.Write(Encoding.ASCII.GetBytes(text));
-        Write("%PDF-1.4\n"); var offsets = new List<long>{0};
-        for (var i=0; i<objects.Length; i++) { offsets.Add(output.Position); Write($"{i+1} 0 obj\n{objects[i]}\nendobj\n"); }
-        var xref = output.Position; Write($"xref\n0 {offsets.Count}\n0000000000 65535 f \n");
-        foreach(var offset in offsets.Skip(1)) Write($"{offset:D10} 00000 n \n");
-        Write($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
-        return output.ToArray();
+        finally
+        {
+            try { if (work is not null) work.Delete(recursive: true); }
+            finally { RenderSlots.Release(); }
+        }
+    }
+
+    private static byte[] Populate(MiamiLocker item)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["NAME"] = item.Name, ["CF"] = item.LockerNumber, ["FULL_NAME"] = item.LockerNumber + " " + item.Name,
+            ["ADDRESS1"] = item.Address1USA, ["ADDRESS2"] = LockerEvents.ShippingAddress2(item),
+            ["CITY"] = item.CityUSA, ["STATE"] = item.StateUSA, ["POSTAL"] = item.PostalCodeUSA,
+            ["PHONE"] = item.PhoneUSA
+        };
+        using var source = typeof(AssignmentPdf).Assembly.GetManifestResourceStream(Template)
+            ?? throw new InvalidOperationException("Assignment DOCX template is missing.");
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        buffer.Position = 0;
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("word/document.xml") ?? throw new InvalidOperationException("Invalid assignment template.");
+            XDocument document;
+            using (var xml = entry.Open()) document = XDocument.Load(xml, LoadOptions.PreserveWhitespace);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var text in document.Descendants(W + "t"))
+            {
+                var original = text.Value;
+                text.Value = Token.Replace(original, match =>
+                {
+                    var key = match.Groups[1].Value;
+                    if (!values.TryGetValue(key, out var value))
+                        throw new InvalidOperationException("Unknown assignment template field.");
+                    seen.Add(key);
+                    return value;
+                });
+                // A form textbox is fixed-width. Reduce unusually long entries instead of clipping.
+                if (original != text.Value && text.Ancestors(W + "txbxContent").Any())
+                {
+                    var props = text.Parent?.Element(W + "rPr");
+                    var size = props?.Element(W + "sz");
+                    if (int.TryParse((string?)size?.Attribute(W + "val"), out var initial))
+                    {
+                        var fitted = Math.Max(4, Math.Min(initial, 640 / Math.Max(1, text.Value.Length)));
+                        foreach (var element in props!.Elements().Where(e => e.Name == W + "sz" || e.Name == W + "szCs"))
+                            element.SetAttributeValue(W + "val", fitted);
+                    }
+                }
+            }
+            if (!values.Keys.All(seen.Contains))
+                throw new InvalidOperationException("Assignment template is missing required fields.");
+            entry.Delete();
+            using var target = zip.CreateEntry("word/document.xml", CompressionLevel.Optimal).Open();
+            document.Save(target, SaveOptions.DisableFormatting);
+        }
+        return buffer.ToArray();
     }
 }

@@ -1,0 +1,3 @@
+# CargaloTodo assignment template — approved v2
+
+`Plantilla-Asignacion-Courier.docx` is the exact approved v2 binary (SHA-256 `c73c7b342dc7dc422e76bf85ce50d8f50b02dd11c7abe4746c9cff1d929775dd`). It uses the original logo, one-page corporate layout, bilingual shipping instructions, copyable address fields and the nine dynamic tokens NAME, CF, FULL_NAME, ADDRESS1, ADDRESS2, CITY, STATE, POSTAL, PHONE. Keep each token in a single Word text run. Both PDF download and outbox email attachments use this embedded template. Do not commit documents containing customer data. Validate with LibreOffice and pdftotext before changing the template.

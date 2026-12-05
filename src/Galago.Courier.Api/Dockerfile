@@ -10,6 +10,7 @@ RUN --mount=type=secret,id=github_token,required=true \
 RUN dotnet publish src/Galago.Courier.Api/Galago.Courier.Api.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito fonts-liberation && rm -rf /var/lib/apt/lists/*
 ENV TZ=America/Costa_Rica
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
