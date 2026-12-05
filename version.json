@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "GalagoCourierService",
-  "version": "0.8.3",
-  "ecosystemVersion": "3.0.8",
-  "releaseId": "DH-20261205-COURIER-EMAIL-LAYOUT-308",
+  "version": "0.8.4",
+  "ecosystemVersion": "3.0.9",
+  "releaseId": "DH-20261205-COURIER-TEST-ASSIGNMENT-309",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261205-COURIER-EMAIL-LAYOUT-308",
-  "productionPromotionAuthorized": true
+  "businessReleaseId": "DH-20261205-COURIER-TEST-ASSIGNMENT-309",
+  "productionPromotionAuthorized": false
 }

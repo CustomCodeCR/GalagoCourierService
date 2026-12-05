@@ -150,14 +150,14 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
                 producer="GalagoCourierService",correlationId=id.ToString("D"),audienceRef=$"courier:sequence:{SequenceResourceId:D}",
                 payload=new {changedFields=new[]{"sequence"}}}) };
     }
-    public OutboxEvent Email(MiamiLocker item, Guid operationId)
+    public OutboxEvent Email(MiamiLocker item, Guid operationId, bool isTest = false)
     {
         var now = DateTimeOffset.UtcNow;
         return new OutboxEvent { Id = operationId, EventType = "notifications.notification.requested", CreatedAtUtc = now, NextAttemptAtUtc = now,
             PayloadJson = JsonSerializer.Serialize(new {
-                notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = "miami-locker", entityId = item.Id.ToString("D"),
-                idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = $"Asignación de casillero Miami - {item.LockerNumber}",
-                body = AssignmentEmail.Render(item),
+                notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = isTest ? "miami-locker-test" : "miami-locker", entityId = item.Id.ToString("D"),
+                idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = (isTest ? "[PRUEBA] " : "") + $"Asignación de casillero Miami - {item.LockerNumber}",
+                body = AssignmentEmail.Render(item, isTest),
                 recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
                 attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(pdf.Render(item)) } }
             }) };
@@ -176,4 +176,25 @@ public sealed class CreateLockerHandler(ILockerStore store, LockerEvents events)
 public sealed class GetLockerHandler(ILockerStore store) : IQueryHandler<GetLockerQuery, MiamiLocker?>
 {
     public Task<MiamiLocker?> HandleAsync(GetLockerQuery query, CancellationToken cancellationToken = default) => store.Get(query.Id, cancellationToken);
+}
+
+// A synthetic assignment goes through the same durable notification pipeline, without
+// creating a customer, consuming a sequence value or publishing a locker invalidation.
+public sealed class TestAssignmentHandler(ILockerStore store, LockerEvents events)
+{
+    public const string TestCode = "CF-PRUEBA";
+    public Task<bool> HandleAsync(LockerRequest request, string actor, Guid operationId, CancellationToken ct)
+    {
+        if (operationId == Guid.Empty || string.IsNullOrWhiteSpace(actor))
+            throw new ArgumentException("Operación de prueba inválida.");
+        var eventId = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"courier:assignment-test:{actor}:{operationId:D}")).AsSpan(0,16));
+        var item = new MiamiLocker { Id = eventId, CreatedBy = actor, CreatedAtUtc = DateTimeOffset.UtcNow };
+        // Validate as a new customer before assigning the deliberately non-numeric test code.
+        LockerRules.Apply(item, LockerRules.WithCreateDefaults(request));
+        item.HistoricalCode = TestCode;
+        // The PDF uses the same approved template and is visibly invalid for actual shipping.
+        item.Name = "PRUEBA - " + item.Name;
+        return store.Enqueue(events.Email(item, eventId, isTest: true), ct);
+    }
 }
