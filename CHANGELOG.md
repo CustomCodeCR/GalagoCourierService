@@ -1,3 +1,7 @@
+## 0.9.2 - 2026-12-06 (candidate)
+
+- Copy ventas2@cargalotodousa.com in CC on Miami locker assignment emails, including explicit test and resend flows. Use the existing Notifications payload.cc contract; keep the customer as the sole primary recipient, PDF attachment, sequence isolation and idempotency.
+
 ## 0.9.1 - 2026-12-05 (candidate)
 
 - Remove the email row from the shipping address table, keep support contact in the footer, and publish a validated PDF inside the canonical Notifications payload for real and test assignments. Preserve the approved DOCX, durable outbox, idempotency and historical numbering.
