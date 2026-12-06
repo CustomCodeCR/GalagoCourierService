@@ -7,5 +7,5 @@
   "releaseId": "DH-20261205-COURIER-PDF-ATTACHMENT-312",
   "releaseStatus": "candidate-ci-staging-pending",
   "businessReleaseId": "DH-20261205-COURIER-PDF-ATTACHMENT-312",
-  "productionPromotionAuthorized": false
+  "productionPromotionAuthorized": true
 }
