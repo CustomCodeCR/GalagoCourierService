@@ -153,13 +153,20 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
     public OutboxEvent Email(MiamiLocker item, Guid operationId, bool isTest = false)
     {
         var now = DateTimeOffset.UtcNow;
+        var document = pdf.Render(item);
+        if (document.Length < 5 || !document.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
+            throw new InvalidOperationException("Assignment document is not a valid PDF.");
+        if (document.Length > 20 * 1024 * 1024)
+            throw new InvalidOperationException("Assignment document exceeds the email attachment size limit.");
         return new OutboxEvent { Id = operationId, EventType = "notifications.notification.requested", CreatedAtUtc = now, NextAttemptAtUtc = now,
             PayloadJson = JsonSerializer.Serialize(new {
                 notificationType = "courier.miami-locker.assigned", channel = "Email", entityType = isTest ? "miami-locker-test" : "miami-locker", entityId = item.Id.ToString("D"),
                 idempotencyKey = $"courier:locker:{item.Id:D}:{operationId:D}", subject = (isTest ? "[PRUEBA] " : "") + $"Asignación de casillero Miami - {item.LockerNumber}",
                 body = AssignmentEmail.Render(item, isTest),
                 recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
-                attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(pdf.Render(item)) } }
+                payload = new {
+                    attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(document) } }
+                }
             }) };
     }
 }

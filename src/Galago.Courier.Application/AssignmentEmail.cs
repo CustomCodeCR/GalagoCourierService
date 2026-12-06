@@ -24,8 +24,7 @@ public static class AssignmentEmail
             Row("Estado / State", item.StateUSA),
             Row("Código postal / ZIP code", item.PostalCodeUSA),
             Row("País / Country", "United States"),
-            Row("Teléfono / Phone", item.PhoneUSA),
-            Row("Correo / Email", "info@cargalotodousa.com"));
+            Row("Teléfono / Phone", item.PhoneUSA));
         return Regex.Replace(Template, @"\[\[(NAME|CF|ROWS|TEST_NOTICE)\]\]", match => match.Groups[1].Value switch
         {
             "TEST_NOTICE" => isTest ? "<p style=\"padding:12px;border:2px solid #a90e19;color:#a90e19;font-weight:bold;\">PRUEBA INTERNA — No es una asignación válida. No utilices este código ni esta dirección para realizar compras.</p>" : "",

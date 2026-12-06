@@ -71,17 +71,27 @@ namespace Galago.Courier.UnitTests;
         using var json=JsonDocument.Parse(e.PayloadJson);
         Assert.AreEqual(operation,e.Id); Assert.AreEqual("Email",json.RootElement.GetProperty("channel").GetString());
         Assert.AreEqual("Asignación de casillero Miami - CF10848",json.RootElement.GetProperty("subject").GetString());
-        Assert.AreEqual("Asignacion-CF10848.pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("fileName").GetString());
+        Assert.AreEqual("Asignacion-CF10848.pdf",json.RootElement.GetProperty("payload").GetProperty("attachments")[0].GetProperty("fileName").GetString());
         Assert.IsTrue(json.RootElement.GetProperty("body").GetString()!.Contains("CF10848 Cliente de prueba"));
-        var attachment = Convert.FromBase64String(json.RootElement.GetProperty("attachments")[0].GetProperty("contentBase64").GetString()!);
+        var attachment = Convert.FromBase64String(json.RootElement.GetProperty("payload").GetProperty("attachments")[0].GetProperty("contentBase64").GetString()!);
         StringAssert.Contains(PdfText(attachment), "CF10848 Cliente de prueba");
-        Assert.AreEqual("application/pdf",json.RootElement.GetProperty("attachments")[0].GetProperty("contentType").GetString());
+        Assert.AreEqual("application/pdf",json.RootElement.GetProperty("payload").GetProperty("attachments")[0].GetProperty("contentType").GetString());
         var invalidation=LockerEvents.Invalidation(item);
         Assert.IsFalse(invalidation.PayloadJson.Contains(item.Email));
         using var envelope=JsonDocument.Parse(invalidation.PayloadJson);
         Assert.AreEqual($"courier:miami-locker:{item.Id:D}",envelope.RootElement.GetProperty("audienceRef").GetString());
         using var sequence=JsonDocument.Parse(LockerEvents.SequenceInvalidation(10849).PayloadJson);
         Assert.AreEqual($"courier:sequence:{LockerEvents.SequenceResourceId:D}",sequence.RootElement.GetProperty("audienceRef").GetString());
+    }
+
+    [TestMethod] public void InvalidPdfCannotBeEnqueued()
+    {
+        var item = new MiamiLocker { Id=Guid.NewGuid(), Number=10848, Name="Test", Email="test@example.invalid" };
+        Assert.ThrowsExactly<InvalidOperationException>(() => new LockerEvents(new InvalidAssignmentDocument()).Email(item, Guid.NewGuid()));
+    }
+    private sealed class InvalidAssignmentDocument : IAssignmentDocument
+    {
+        public byte[] Render(MiamiLocker item) => [1, 2, 3];
     }
 
     private static string PdfText(byte[] bytes)
@@ -116,6 +126,9 @@ namespace Galago.Courier.UnitTests;
         Assert.IsFalse(html.Contains("<script>"));
         Assert.IsFalse(html.Contains("{{attachments}}"));
         Assert.IsFalse(html.Contains("[[NAME]]"));
+        Assert.IsFalse(html.Contains("Correo / Email"));
+        StringAssert.Contains(html, "mailto:info@cargalotodousa.com");
+        Assert.IsFalse(AssignmentEmail.Render(item, true).Contains("Correo / Email"));
     }
 
     [TestMethod] public async Task AssignmentTestOnlyEnqueuesAndNeverCreatesOrChangesSequence()
@@ -135,7 +148,8 @@ namespace Galago.Courier.UnitTests;
         Assert.AreEqual("miami-locker-test", root.GetProperty("entityType").GetString());
         Assert.AreEqual("test@example.invalid", root.GetProperty("recipients")[0].GetProperty("address").GetString());
         StringAssert.Contains(root.GetProperty("body").GetString()!, "No es una asignación válida");
-        var attachment = root.GetProperty("attachments")[0];
+        Assert.IsFalse(root.TryGetProperty("attachments", out _));
+        var attachment = root.GetProperty("payload").GetProperty("attachments")[0];
         Assert.AreEqual("Asignacion-CF-PRUEBA.pdf", attachment.GetProperty("fileName").GetString());
         var pdfText = PdfText(Convert.FromBase64String(attachment.GetProperty("contentBase64").GetString()!));
         StringAssert.Contains(pdfText, "CF-PRUEBA");
