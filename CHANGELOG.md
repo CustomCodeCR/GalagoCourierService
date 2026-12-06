@@ -1,3 +1,7 @@
+## 0.9.1 - 2026-12-05 (candidate)
+
+- Remove the email row from the shipping address table, keep support contact in the footer, and publish a validated PDF inside the canonical Notifications payload for real and test assignments. Preserve the approved DOCX, durable outbox, idempotency and historical numbering.
+
 ## 0.9.0 - 2026-12-05 (candidate)
 
 - Allow authorized administrators to test the assignment email and approved PDF using a visibly invalid CF-PRUEBA code. Enqueue only the notification with a stable retry key; never persist a locker, touch its sequence, close historical import or publish a locker change.
