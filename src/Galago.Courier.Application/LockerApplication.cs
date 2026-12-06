@@ -165,6 +165,7 @@ public sealed class LockerEvents(IAssignmentDocument pdf)
                 body = AssignmentEmail.Render(item, isTest),
                 recipients = new[] { new { address = item.Email, displayName = item.Name } }, maxAttempts = 3,
                 payload = new {
+                    cc = new[] { "ventas2@cargalotodousa.com" },
                     attachments = new[] { new { fileName = $"Asignacion-{item.LockerNumber}.pdf", contentType = "application/pdf", contentBase64 = Convert.ToBase64String(document) } }
                 }
             }) };
