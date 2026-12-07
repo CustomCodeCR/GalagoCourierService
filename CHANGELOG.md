@@ -1,3 +1,7 @@
+## 0.9.4 - 2026-12-07 (candidate)
+
+- Record explicit production promotion authorization for the customer-only assignment email release. Preserve exact successful staging tree verification and environment controls. No application, PDF, email layout or recipient changes from 0.9.3.
+
 ## 0.9.3 - 2026-12-07 (candidate)
 
 - Send Miami locker assignment emails exclusively to the customer (or explicit test recipient), without CC or BCC. Preserve the PDF, HTML, durable outbox and idempotency. Regression coverage for normal and test notifications.
