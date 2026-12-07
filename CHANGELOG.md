@@ -1,3 +1,7 @@
+## 0.9.3 - 2026-12-07 (candidate)
+
+- Send Miami locker assignment emails exclusively to the customer (or explicit test recipient), without CC or BCC. Preserve the PDF, HTML, durable outbox and idempotency. Regression coverage for normal and test notifications.
+
 ## 0.9.2 - 2026-12-06 (candidate)
 
 - Copy ventas2@cargalotodousa.com in CC on Miami locker assignment emails, including explicit test and resend flows. Use the existing Notifications payload.cc contract; keep the customer as the sole primary recipient, PDF attachment, sequence isolation and idempotency.
