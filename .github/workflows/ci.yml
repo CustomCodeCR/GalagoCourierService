@@ -36,5 +36,7 @@ jobs:
       - run: dotnet restore GalagoCourierService.slnx --configfile NuGet.Config
       - run: dotnet build GalagoCourierService.slnx -c Release --no-restore
       - run: dotnet test GalagoCourierService.slnx -c Release --no-build
+      - name: Verify unique endpoint scope contract
+        run: python3 scripts/test_courier_scope_contract.py
       - name: Verify component version
         run: python3 scripts/verify_version.py
