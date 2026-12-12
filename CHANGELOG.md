@@ -1,3 +1,7 @@
+## 1.0.0 - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking authorization candidate: 13 independent Courier endpoint policies, retaining existing administrative guards, outbox, concurrency and REST contracts. Requires coordinated Auth and GalagoWeb rollout, CI and staging.
+
 ## 0.9.4 - 2026-12-07 (candidate)
 
 - Record explicit production promotion authorization for the customer-only assignment email release. Preserve exact successful staging tree verification and environment controls. No application, PDF, email layout or recipient changes from 0.9.3.
