@@ -1,3 +1,7 @@
+## 1.0.2 - 2026-12-13
+
+- Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
+
 ## 1.0.1 - 2026-12-13 (reconciliation candidate)
 
 - Reconcile the master 0.9.4 customer-only baseline with 13 granular locker permissions and independent sequence, import, notification and realtime subscription policies. Retain existing business logic, administrative guards, outbox and CI; staging pending.

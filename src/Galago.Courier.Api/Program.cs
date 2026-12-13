@@ -10,6 +10,12 @@ using Galago.Courier.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+// Match the finite ecosystem header budget for granular JWT claims.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeadersTotalSize = 128 * 1024;
+    options.Limits.Http2.MaxRequestHeaderFieldSize = 128 * 1024;
+});
 builder.Services.AddCustomCodeApiWithSwagger(title: "Galago Courier Service", version: "v1");
 builder.Services.AddCustomCodeAuth(builder.Configuration, addJwt: true, addApiKeys: false);
 builder.Services.AddDbContext<ServiceDbContext>(o => o.UseNpgsql(builder.Configuration["Postgres:ConnectionString"] ?? throw new InvalidOperationException("Postgres connection required."), n => n.MigrationsHistoryTable("__EFMigrationsHistory", "courier")));
