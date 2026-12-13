@@ -35,14 +35,14 @@ app.MapGet("/ready", async Task<IResult> (ILockerSequenceStore sequence,Cancella
 }).AllowAnonymous();
 var group = app.MapGroup("/api/courier/miami-lockers").RequireAuthorization();
 group.MapGet("/sequence", async Task<IResult> (ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
-    IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid()).RequireAuthorization("Scope:courier.miami-locker.sequence.read");
+    IsAdmin(http) ? Results.Ok(await store.Read(ct)) : Results.Forbid()).RequireAuthorization("Scope:galago.courier.sequence.view");
 group.MapPut("/sequence", async Task<IResult> (ConfigureLockerSequenceRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
 {
     if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
     try { return Results.Ok(await store.Configure(request.NextNumber,request.ExpectedNextNumber,request.Reason,actor,ct)); }
     catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid",message=ex.Message }); }
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
-}).RequireAuthorization("Scope:courier.miami-locker.sequence.manage");
+}).RequireAuthorization("Scope:galago.courier.sequence.edit");
 group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest request,ILockerSequenceStore store,HttpContext http,CancellationToken ct) =>
 {
     if(!IsAdmin(http) || Actor(http) is not { } actor) return Results.Forbid();
@@ -64,11 +64,11 @@ group.MapPost("/historical-import",async Task<IResult> (ImportLockersRequest req
     }
     catch(ArgumentException ex) { return Results.BadRequest(new { code="courier.sequence.invalid_import",message=ex.Message }); }
     catch(LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
-}).RequireAuthorization("Scope:courier.miami-locker.import");
-group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:courier.miami-locker.read");
+}).RequireAuthorization("Scope:galago.courier.lockers.import");
+group.MapGet("/", async (int? page, int? pageSize, string? search, ILockerStore store, CancellationToken ct) => Results.Ok(await store.List(page ?? 1, pageSize ?? 25, search, ct))).RequireAuthorization("Scope:galago.courier.lockers.view");
 group.MapGet("/{id:guid}/realtime-access", async Task<IResult> (Guid id,ILockerStore store,CancellationToken ct) =>
-    await store.Exists(id,ct) ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
-group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:courier.miami-locker.read");
+    await store.Exists(id,ct) ? Results.Ok() : Results.NotFound()).RequireAuthorization("Scope:galago.courier.lockers.subscribe");
+group.MapGet("/{id:guid}", async (Guid id, GetLockerHandler handler, CancellationToken ct) => await handler.HandleAsync(new GetLockerQuery(id), ct) is { } item ? Results.Ok(item) : Results.NotFound()).RequireAuthorization("Scope:galago.courier.lockers.view-detail");
 group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHaciendaLookup lookup, CancellationToken ct) =>
 {
     try { return await lookup.Lookup(identificacion, ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NotFound(); }
@@ -76,7 +76,7 @@ group.MapGet("/hacienda/lookup", async Task<IResult> (string identificacion, IHa
     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.Problem(statusCode:504, title:"Hacienda no respondió a tiempo."); }
     catch (HttpRequestException e) { return Results.Problem(statusCode:e.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? 503 : 502, title:"Hacienda no está disponible."); }
     catch (JsonException) { return Results.Problem(statusCode:502, title:"Respuesta inválida de Hacienda."); }
-}).RequireAuthorization("Scope:courier.miami-locker.create");
+}).RequireAuthorization("Scope:galago.courier.lockers.lookup-taxpayer");
 // Test only: this endpoint never creates a locker or reads/updates the sequence.
 group.MapPost("/test-assignment", async Task<IResult> (LockerRequest request, Guid operationId, TestAssignmentHandler handler, HttpContext http, CancellationToken ct) =>
 {
@@ -88,7 +88,7 @@ group.MapPost("/test-assignment", async Task<IResult> (LockerRequest request, Gu
         return Results.Accepted(value: new { operationId, queued, duplicate=!queued });
     }
     catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
-}).RequireAuthorization("Scope:courier.miami-locker.create", "Scope:courier.miami-locker.notify");
+}).RequireAuthorization("Scope:galago.courier.lockers.test-notification");
 group.MapPost("/", async Task<IResult> (LockerRequest request, CreateLockerHandler handler, HttpContext http, CancellationToken ct) =>
 {
     if (Actor(http) is not { } actor) return Results.Forbid();
@@ -96,7 +96,7 @@ group.MapPost("/", async Task<IResult> (LockerRequest request, CreateLockerHandl
     catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
     catch (LockerSequenceException ex) { return Results.Conflict(new { code=ex.Code }); }
     catch (LockerConflictException) { return Results.Conflict(new { code="courier.locker.identification_exists" }); }
-}).RequireAuthorization("Scope:courier.miami-locker.create");
+}).RequireAuthorization("Scope:galago.courier.lockers.create");
 group.MapPut("/{id:guid}", async Task<IResult> (Guid id, long revision, LockerRequest request, ILockerStore store, HttpContext http, CancellationToken ct) =>
 {
     if (Actor(http) is not { } actor) return Results.Forbid();
@@ -117,7 +117,7 @@ group.MapPut("/{id:guid}", async Task<IResult> (Guid id, long revision, LockerRe
         return await store.Update(item, revision, [LockerEvents.Invalidation(item)], ct) ? Results.Ok(item) : Results.Conflict();
     } catch (ArgumentException ex) { return Results.BadRequest(new { code="courier.locker.invalid", message=ex.Message }); }
     catch (LockerConflictException) { return Results.Conflict(new { code="courier.locker.identification_exists" }); }
-}).RequireAuthorization("Scope:courier.miami-locker.update");
+}).RequireAuthorization("Scope:galago.courier.lockers.edit");
 group.MapDelete("/{id:guid}", async Task<IResult> (Guid id, long revision, ILockerStore store, HttpContext http, CancellationToken ct) =>
 {
     if (Actor(http) is not { } actor) return Results.Forbid();
@@ -127,10 +127,10 @@ group.MapDelete("/{id:guid}", async Task<IResult> (Guid id, long revision, ILock
     item.IsActive = false; item.Revision++; item.UpdatedBy = actor; item.UpdatedAtUtc = DateTimeOffset.UtcNow;
     return await store.Update(item, revision, [LockerEvents.Invalidation(item)], ct)
         ? Results.Ok(new { deleted = true }) : Results.Conflict(new { code = "courier.locker.revision_conflict" });
-}).RequireAuthorization("Scope:courier.miami-locker.delete");
+}).RequireAuthorization("Scope:galago.courier.lockers.delete");
 group.MapGet("/{id:guid}/pdf", async Task<IResult> (Guid id, ILockerStore store, IAssignmentDocument pdf, CancellationToken ct) =>
     await store.Get(id, ct) is { } item ? Results.File(pdf.Render(item), "application/pdf", $"Asignacion-{item.LockerNumber}.pdf") : Results.NotFound()
-).RequireAuthorization("Scope:courier.miami-locker.read");
+).RequireAuthorization("Scope:galago.courier.lockers.download-pdf");
 group.MapPost("/{id:guid}/notifications", async Task<IResult> (Guid id, Guid operationId, ILockerStore store, LockerEvents events, CancellationToken ct) =>
 {
     if (operationId == Guid.Empty) return Results.BadRequest(new { code="courier.notification.operation_required" });
@@ -141,7 +141,7 @@ group.MapPost("/{id:guid}/notifications", async Task<IResult> (Guid id, Guid ope
     var scopedId = new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{id:D}:{operationId:D}")).AsSpan(0,16));
     var created = await store.Enqueue(events.Email(item, scopedId), ct);
     return Results.Accepted(value: new { operationId, queued=created, duplicate=!created });
-}).RequireAuthorization("Scope:courier.miami-locker.notify");
+}).RequireAuthorization("Scope:galago.courier.lockers.notify");
 static bool IsAdmin(HttpContext http) => http.User.Identity?.IsAuthenticated == true &&
     (new[] {"SuperAdmin","SuperUsuario","SuperUser"}.Any(http.User.IsInRole) ||
      http.User.Claims.Where(c=>c.Type is ClaimTypes.Role or "role" or "roles")
