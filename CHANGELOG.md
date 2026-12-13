@@ -1,3 +1,7 @@
+## 1.0.1 - 2026-12-13 (reconciliation candidate)
+
+- Reconcile the master 0.9.4 customer-only baseline with 13 granular locker permissions and independent sequence, import, notification and realtime subscription policies. Retain existing business logic, administrative guards, outbox and CI; staging pending.
+
 ## 1.0.0 - 2026-12-12 (partial candidate; not deployable)
 
 - Breaking authorization candidate: 13 independent Courier endpoint policies, retaining existing administrative guards, outbox, concurrency and REST contracts. Requires coordinated Auth and GalagoWeb rollout, CI and staging.
