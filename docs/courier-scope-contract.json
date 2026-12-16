@@ -1,0 +1,75 @@
+{
+  "status": "partial-candidate-do-not-merge",
+  "basePath": "/api/courier/miami-lockers",
+  "endpoints": [
+    {
+      "method": "GET",
+      "route": "/sequence",
+      "scope": "galago.courier.sequence.view"
+    },
+    {
+      "method": "PUT",
+      "route": "/sequence",
+      "scope": "galago.courier.sequence.edit"
+    },
+    {
+      "method": "POST",
+      "route": "/historical-import",
+      "scope": "galago.courier.lockers.import"
+    },
+    {
+      "method": "GET",
+      "route": "/",
+      "scope": "galago.courier.lockers.view"
+    },
+    {
+      "method": "GET",
+      "route": "/{id:guid}/realtime-access",
+      "scope": "galago.courier.lockers.subscribe"
+    },
+    {
+      "method": "GET",
+      "route": "/{id:guid}",
+      "scope": "galago.courier.lockers.view-detail"
+    },
+    {
+      "method": "GET",
+      "route": "/hacienda/lookup",
+      "scope": "galago.courier.lockers.lookup-taxpayer"
+    },
+    {
+      "method": "POST",
+      "route": "/test-assignment",
+      "scope": "galago.courier.lockers.test-notification"
+    },
+    {
+      "method": "POST",
+      "route": "/",
+      "scope": "galago.courier.lockers.create"
+    },
+    {
+      "method": "PUT",
+      "route": "/{id:guid}",
+      "scope": "galago.courier.lockers.edit"
+    },
+    {
+      "method": "DELETE",
+      "route": "/{id:guid}",
+      "scope": "galago.courier.lockers.delete"
+    },
+    {
+      "method": "GET",
+      "route": "/{id:guid}/pdf",
+      "scope": "galago.courier.lockers.download-pdf"
+    },
+    {
+      "method": "POST",
+      "route": "/{id:guid}/notifications",
+      "scope": "galago.courier.lockers.notify"
+    }
+  ],
+  "notes": [
+    "Administrative role guards are unchanged; review delegation and effective migration of the test-email grant.",
+    "Requires coordinated Auth and frontend migration and staging."
+  ]
+}
