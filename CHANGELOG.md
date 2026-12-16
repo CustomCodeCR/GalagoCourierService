@@ -1,3 +1,7 @@
+## 1.0.4 - 2026-12-15 (candidate)
+
+- Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
+
 ## 1.0.3 - 2026-12-15 (candidate)
 
 - Record explicit production promotion authorization for the Courier release requested on 2026-12-15. Preserve the exact successful develop tree check, required staging jobs, manual approval for dispatch, and production environment controls. CI and staging pending; no business logic changes.
