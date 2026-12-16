@@ -1,3 +1,7 @@
+## 1.0.3 - 2026-12-15 (candidate)
+
+- Record explicit production promotion authorization for the Courier release requested on 2026-12-15. Preserve the exact successful develop tree check, required staging jobs, manual approval for dispatch, and production environment controls. CI and staging pending; no business logic changes.
+
 ## 1.0.2 - 2026-12-13
 
 - Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
